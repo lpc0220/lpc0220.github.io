@@ -132,7 +132,7 @@ One FMHA experiment compared a softmax-throttling option:
 
 The clean build favored throttling by about **2.2%**. The traced build favored disabling it by about **36%**. Identical instrumentation did not impose identical overhead: it disrupted the phase relationship responsible for the optimization. We recorded these values while investigating the overlap between the two softmax warp groups.
 
-Use the trace to investigate ordering and dependencies, and check its perturbation against the clean build. Sparse markers and shorter captures can reduce the disturbance. Establish the final performance result with clean binaries; the separate measurement article will cover that procedure in detail.
+Use the trace to investigate ordering and dependencies, and check its perturbation against the clean build. Sparse markers and shorter captures can reduce the disturbance. Establish the final performance result with clean binaries; the [measurement article][measurement] covers that procedure in detail.
 
 ## What to remember
 
@@ -143,3 +143,4 @@ NCU locates runtime symptoms. SASS attribution connects them to instructions and
 [ptx-timers]: https://docs.nvidia.com/cuda/parallel-thread-execution/#special-registers-clock64
 [ncu-cli]: https://docs.nvidia.com/nsight-compute/NsightComputeCli/index.html
 [binary-tools]: https://docs.nvidia.com/cuda/cuda-binary-utilities/index.html
+[measurement]: https://lpc0220.github.io/blog/fair-gpu-kernel-measurement/
