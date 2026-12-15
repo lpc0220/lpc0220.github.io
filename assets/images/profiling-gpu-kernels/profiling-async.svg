@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" role="img" aria-labelledby="title desc">
+  <title id="title">An issue marker is not a completion timestamp</title>
+  <desc id="desc">The producer issues a transfer and continues independent work. The consumer performs independent work, waits for the transfer, and then consumes the tile. The blocked wait bounds when completion becomes observable, without directly observing the hardware completion event.</desc>
+  <defs>
+    <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
+      <rect width="9" height="9" fill="#fff6e8"/>
+      <line x1="0" y1="0" x2="0" y2="9" stroke="#e4c184" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="998" height="328" rx="16" fill="#f8fafb" stroke="#dce4e8"/>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif" fill="#20313d">
+    <text x="32" y="42" font-size="23" font-weight="650">Issue and completion are different events</text>
+    <text x="32" y="115" font-size="20" font-weight="600">Producer</text>
+    <text x="32" y="199" font-size="20" font-weight="600">Consumer</text>
+    <line x1="182" y1="114" x2="960" y2="114" stroke="#b5c2cc" stroke-width="2"/>
+    <line x1="182" y1="198" x2="960" y2="198" stroke="#b5c2cc" stroke-width="2"/>
+    <rect x="190" y="86" width="137" height="54" rx="7" fill="#dceee5" stroke="#448868"/>
+    <text x="258" y="119" text-anchor="middle" font-size="19">Issue TMA</text>
+    <rect x="339" y="86" width="603" height="54" rx="7" fill="#e8edf2"/>
+    <text x="640" y="119" text-anchor="middle" font-size="19">Independent producer work</text>
+    <rect x="190" y="170" width="285" height="54" rx="7" fill="#e8edf2"/>
+    <text x="332" y="203" text-anchor="middle" font-size="19">Independent work</text>
+    <rect x="487" y="170" width="241" height="54" rx="7" fill="#ffecd0" stroke="#b98030"/>
+    <text x="607" y="203" text-anchor="middle" font-size="19">Wait for full stage</text>
+    <rect x="740" y="170" width="202" height="54" rx="7" fill="#dfeaf7" stroke="#597da4"/>
+    <text x="841" y="203" text-anchor="middle" font-size="19">Consume tile</text>
+    <line x1="487" y1="153" x2="487" y2="284" stroke="#b98030" stroke-dasharray="4 5"/>
+    <line x1="728" y1="153" x2="728" y2="284" stroke="#b98030" stroke-dasharray="4 5"/>
+    <rect x="487" y="245" width="241" height="23" fill="url(#hatch)"/>
+    <text x="608" y="301" text-anchor="middle" font-size="18" fill="#795b30">Completion bracket if the wait blocks</text>
+  </g>
+</svg>
