@@ -11,7 +11,7 @@ series: "Effective GPU Kernel Programming · Item 145"
 
 ## Seven layouts, selected by M, CTA group, sparsity, and .ws
 
-Blackwell's `tcgen05.mma` has seven data-path layouts, A–G. They determine how the matrix work and the TMEM result are organized. They are **layouts, not numerical formats or distinct opcodes**; several instruction forms share one layout. The [PTX specification][ptx] selects them as follows:
+Blackwell's `tcgen05.mma` has seven data-path layouts, A–G. They determine how the matrix work and the TMEM result are organized. They are **layouts, not numerical formats or distinct opcodes**. The layout is chosen by M, the CTA group, sparsity, and `.ws`, not by which instruction form or data type you use. The [PTX specification][ptx] selects them as follows:
 
 | Layout | M | CTA group | Required mode |
 | --- | ---: | ---: | --- |
