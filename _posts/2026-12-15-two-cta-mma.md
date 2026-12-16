@@ -79,17 +79,3 @@ The wider tile is one design choice, not a promise of higher hardware peak. [CUT
 [profiling]: https://lpc0220.github.io/blog/profiling-gpu-kernels/
 [measurement]: https://lpc0220.github.io/blog/fair-gpu-kernel-measurement/
 [one-cta]: https://lpc0220.github.io/blog/one-cta-mma/
-
-<!-- Authoring sources, relative to this file:
-../../../knowledge/instructions/mma/tcgen05_mma.md
-../../../knowledge/instructions/tma/tma_load.md
-../../../knowledge/building_blocks/mma_warp.md, sections 4.2 and 7.3–7.6
-../../../source/ptx_isa_9.4.txt, cp.async.bulk.tensor and tcgen05 sections
-../../../../docs/GEMM_LEARNINGS.md, Q54 and Q69
-../../kernels/gemm/sm100a/dense_gemm_bf16_log.md, section 10
-Runnable repository example: ../../kernels/gemm/sm100a/dense_gemm_bf16.cu
-MMA wrapper: ../../primitives/3_tcgen05_mma_f16.cuh
-Historical source at a0db6bc: both variants used EPI_SUB_COLS=64.
-The later section 11 epilogue race is recorded for EPI_SUB_COLS<=32;
-do not silently substitute those configurations into the comparison.
--->

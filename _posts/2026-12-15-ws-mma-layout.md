@@ -97,15 +97,3 @@ The `.ws` form uses `cta_group::1`. Follow the [PTX specification][ptx] for supp
 
 [ptx]: https://docs.nvidia.com/cuda/parallel-thread-execution/
 [one-cta]: https://lpc0220.github.io/blog/one-cta-mma/
-
-<!-- Authoring sources, relative to this file:
-../../../../docs/ATTENTION_LEARNINGS.md, Q18 and Q51
-../../../knowledge/instructions/mma/tcgen05_mma.md, section 3.6
-../../../source/ptx_isa_9.4.txt, tcgen05 data-path layouts and .ws semantics
-../../primitives/79_tcgen05_mma_ws_f16.cuh
-../../microbench/mma/RESULTS.md, dense f16 one-CTA rows
-../../microbench/mma/dense_ws_1sm_f16.cu, throughput and independent-A verification
-../../microbench/mma/dense_1sm_f16.cu
-../../microbench/mma/mb_common.cuh, measurement scope
-No new GPU runs were performed for this article.
--->

@@ -75,15 +75,3 @@ Changing A from SMEM to TMEM barely affects the measured normal dense rates; lay
 [two-cta]: https://lpc0220.github.io/blog/two-cta-mma/
 [one-cta]: https://lpc0220.github.io/blog/one-cta-mma/
 [ws]: https://lpc0220.github.io/blog/ws-mma-layout/
-
-<!-- Authoring sources, relative to this file:
-../../../source/ptx_isa_9.4.txt, section 9.7.18.10.5, data-path layout table
-../../../knowledge/instructions/mma/tcgen05_mma.md, sections 3.6 and 4.3
-../../microbench/mma/RESULTS.md, dense and sparse BF16 rows
-../../microbench/mma/README.md, layouts, legality, and methodology
-../../microbench/mma/dense_2sm_f16.cu, whole-pair shape and verification
-../../microbench/mma/sparse_2sm_f16.cu, layout C and logical sparse K
-../../microbench/mma/dense_ws_1sm_f16.cu, layouts E/G and collector reuse
-../../microbench/mma/mb_common.cuh, steady-state methodology
-The comparison uses saved measurements, not new GPU runs.
--->

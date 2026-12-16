@@ -80,14 +80,3 @@ Choose between complete pipelines using [equal-work, same-GPU measurements][meas
 [vsa]: https://lpc0220.github.io/blog/vsa-blackwell/
 [measurement]: https://lpc0220.github.io/blog/fair-gpu-kernel-measurement/
 [ptx]: https://docs.nvidia.com/cuda/parallel-thread-execution/
-
-<!-- Authoring sources, relative to this file:
-../../microbench/mma/RESULTS.md, dense ::1 / ::2 / .ws rows and latency rows
-../../microbench/mma/README.md, cost model and measurement scope
-../../microbench/mma/mb_common.cuh, throughput methodology
-../../../source/ptx_isa_9.4.txt, tcgen05.mma.ws syntax
-../../../knowledge/instructions/mma/tcgen05_mma.md
-../../../../docs/ATTENTION_LEARNINGS.md, VSA cooperation and operand reuse
-Published VSA implementation record: /blog/vsa-blackwell/, two-CTA comparison
-No fresh GPU measurements were performed for this article.
--->
