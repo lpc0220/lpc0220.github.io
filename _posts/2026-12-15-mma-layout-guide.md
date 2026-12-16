@@ -55,7 +55,7 @@ Each layout places a CTA's part of the output tile differently across TMEM's 128
 | F | 64 | 16 of every 32 | N | `32*(m/16) + m%16 + a` | `n` |
 | G | 32 | All 128 | N/4 | `m + 32*(n/(N/4))` | `n % (N/4)` |
 
-*Integer division. m is the row within the CTA's part of the tile and n the output column; columns are relative to the destination address. a is the lane alignment, 0 or 16, which A, D, and the sparsity metadata must share. Source: PTX data-path layout figures.*
+*Integer division. m is the row within the CTA's part of the tile and n the output column; columns are relative to the destination address. a is the lane offset (0 or 16) of D's TMEM address; A in TMEM and the sparsity metadata must use the same offset. Source: PTX data-path layout figures.*
 
 Warp w can access only lanes 32·(w mod 4) through 32·(w mod 4)+31, so the layout also decides what each epilogue warp drains. In A and D, a warp reads 32 rows across all N columns; in B and E, 32 rows of one column half; in G, all 32 rows of one column quarter; in C and F, 16 rows across all N columns.
 
