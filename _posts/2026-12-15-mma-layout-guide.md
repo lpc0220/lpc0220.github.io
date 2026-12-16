@@ -57,6 +57,8 @@ Each layout places a CTA's part of the output tile differently across TMEM's 128
 
 *Integer division. m is the row within the CTA's part of the tile and n the output column; columns are relative to the destination address. a is the lane alignment, 0 or 16, which A, D, and the sparsity metadata must share. Source: PTX data-path layout figures.*
 
+For example, in layout A, row 200 of the pair's tile belongs to the odd CTA, so m = 72 and it sits in lane 72 of that CTA's TMEM. With the accumulator allocated at column 128, layout-D element n = 5 is in column 133. In layout F, row m = 20 lands in lane 36 + a: lane 36 when a = 0, lane 52 when a = 16. With a = 0 the 64 rows fill lanes 0–15, 32–47, 64–79, and 96–111; a = 16 fills the other 16 lanes of each group.
+
 Warp w can access only lanes 32·(w mod 4) through 32·(w mod 4)+31, so the layout also decides what each epilogue warp drains. In A and D, a warp reads 32 rows across all N columns; in B and E, 32 rows of one column half; in G, all 32 rows of one column quarter; in C and F, 16 rows across all N columns.
 
 ## Measured atom rates
