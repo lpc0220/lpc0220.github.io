@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 450" role="img" aria-labelledby="title desc">
+  <title id="title">The same output tile with independent or cooperating CTAs</title>
+  <desc id="desc">Four independent 128 by 128 output tiles each load an A slice and a B slice. Two cooperating CTAs instead stage the four distinct operand slices once and execute a joint 256 by 256 MMA. For BF16 and K equal to 64, logical operand payload falls from 128 KiB to 64 KiB per reduction stage.</desc>
+  <rect x="1" y="1" width="1158" height="448" rx="15" fill="#fafcfd" stroke="#d8e1e8"/>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif" fill="#213442">
+    <text x="30" y="40" font-size="25" font-weight="650">One 256 × 256 output region · BF16 operands · K stage = 64</text>
+    <line x1="590" y1="62" x2="590" y2="418" stroke="#d8e1e8"/>
+    <text x="30" y="84" font-size="22" font-weight="650">Four independent CTAs</text>
+    <text x="625" y="84" font-size="22" font-weight="650">One cooperating CTA pair</text>
+    <g fill="#eaf0f6" stroke="#a4b7c9">
+      <rect x="30" y="107" width="530" height="51" rx="7"/>
+      <rect x="30" y="172" width="530" height="51" rx="7"/>
+      <rect x="30" y="237" width="530" height="51" rx="7"/>
+      <rect x="30" y="302" width="530" height="51" rx="7"/>
+    </g>
+    <g font-size="21">
+      <text x="48" y="139">CTA 0: A0 + B0 → C00</text>
+      <text x="48" y="204">CTA 1: A0 + B1 → C01</text>
+      <text x="48" y="269">CTA 2: A1 + B0 → C10</text>
+      <text x="48" y="334">CTA 3: A1 + B1 → C11</text>
+    </g>
+    <g font-size="18" fill="#576c7f" text-anchor="end">
+      <text x="541" y="139">32 KiB</text>
+      <text x="541" y="204">32 KiB</text>
+      <text x="541" y="269">32 KiB</text>
+      <text x="541" y="334">32 KiB</text>
+    </g>
+    <g fill="#e1efe7" stroke="#6e9e85">
+      <rect x="625" y="107" width="505" height="60" rx="7"/>
+      <rect x="625" y="182" width="505" height="60" rx="7"/>
+    </g>
+    <g font-size="20">
+      <text x="643" y="144">Peer 0 stages A0 + B0</text>
+      <text x="643" y="219">Peer 1 stages A1 + B1</text>
+    </g>
+    <g font-size="18" fill="#416d55" text-anchor="end">
+      <text x="1111" y="144">32 KiB</text>
+      <text x="1111" y="219">32 KiB</text>
+    </g>
+    <rect x="625" y="271" width="505" height="82" rx="8" fill="#f0f5f2" stroke="#6e9e85"/>
+    <text x="877" y="302" text-anchor="middle" font-size="21" font-weight="600">Joint MMA forms all four products</text>
+    <text x="877" y="333" text-anchor="middle" font-size="21">C00 · C01 · C10 · C11</text>
+    <text x="295" y="395" text-anchor="middle" font-size="23" font-weight="650">128 KiB staged</text>
+    <text x="877" y="395" text-anchor="middle" font-size="23" font-weight="650" fill="#216449">64 KiB staged</text>
+    <text x="580" y="431" text-anchor="middle" font-size="16" fill="#657581">Logical operand payload per reduction stage; output traffic and transaction overhead excluded.</text>
+  </g>
+</svg>
