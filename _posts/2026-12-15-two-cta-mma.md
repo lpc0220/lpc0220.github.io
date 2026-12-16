@@ -24,7 +24,7 @@ With a reduction stage of 64, each A slice (128×64) and B slice (64×128) occup
 
 ## Make the MMA tile larger than one CTA's operand tile
 
-Blackwell's `tcgen05.mma.cta_group::2` executes one MMA across two CTAs, using operands and tensor memory from both. With a joint 256-by-256 tile, each peer stages 128 rows of A and 128 columns of B, and the joint MMA forms all four products. The pair stages each slice once, **64 KiB per reduction stage**, while each peer holds only 32 KiB.
+Blackwell's `tcgen05.mma.cta_group::2` executes one MMA across two CTAs, using operands and tensor memory from both. With a joint 256-by-256 tile, each peer stages 128 rows of A and 128 columns of B, and the joint MMA forms all four products. Peer 0 stages A0 and B0, and peer 1 stages A1 and B1. Each slice is loaded once: **64 KiB per reduction stage** for the pair, and 32 KiB per peer, the same as an independent 128-by-128 tile but for twice its output.
 
 These counts are logical operand payload staged into shared memory for the same output region, excluding output traffic and transaction overhead. They do not imply that HBM traffic or runtime halves.
 
