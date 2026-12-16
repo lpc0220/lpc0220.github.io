@@ -91,11 +91,11 @@ Shapes are whole atoms, including both peers for CTA group 2. N=256 except for s
 
 **C (half datapath): expect no sparse gain from small cooperative tiles.** A K=32 atom takes 128.1 cycles, matching two dense layout-B K=16 atoms (128.2). When the work allows, compare sparse layout A (M=256) or independent one-CTA sparse tiles.
 
-**D (full datapath): start here for a 128-row tile in one CTA.** It needs no cross-CTA protocol. `.ws` at M=128 stays in layout D and is slower: 138.2 versus 128.2 cycles at M128N256. `.sp` takes 160.1 cycles with SMEM-A but 128.1 with TMEM-A, the full twofold sparse rate.
+**D (full datapath): start here for a 128-row tile in one CTA.** It needs no cross-CTA protocol. `.ws` at M=128 stays in layout D and is slower: 138.2 versus 128.2 cycles at M128N256. `.sp` takes 160.1 cycles with SMEM-A but 128.1 with TMEM-A, the full twofold sparse rate. `.ws.sp` at M128N128 likewise drops from 96.1 to 76.1 cycles with TMEM-A.
 
 **E (full datapath): pack 64-row products across both lane halves.** A 64-by-N result occupies 128 lanes and N/2 columns. It takes 80.2 cycles with SMEM-A and 76.1 with TMEM-A, versus layout F's 128.2; TMEM-A also allows a different A per half. A B-collector fill/use chain reaches 64.2. Count any copy into TMEM; see [item 7][ws].
 
-**F (half datapath): keep the normal 64-row layout only when adapting to E costs more.** It takes 128.2 cycles and has no atom-rate advantage at this shape.
+**F (half datapath): keep the normal 64-row layout only when adapting to E costs more.** It takes 128.2 cycles and has no atom-rate advantage at this shape. `.sp` takes 144.1 cycles with SMEM-A but 128.1 with TMEM-A, again the full twofold sparse rate.
 
 **G (full datapath): use M=32 for genuinely small work.** `.ws` allows M=32, which traps in the normal form. At 76.2 cycles it is only 5% faster than layout E for half the rows; fill an M=64 tile when compatible work exists.
 
