@@ -1,0 +1,33 @@
+---
+---
+
+@import "minima";
+
+.post-title {
+  font-size: 30px;
+  letter-spacing: -0.5px;
+  line-height: 1.25;
+}
+
+.post-content h2 {
+  font-size: 22px;
+}
+
+.post-content h3 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+@media screen and (max-width: 800px) {
+  .post-title {
+    font-size: 26px;
+  }
+
+  .post-content h2 {
+    font-size: 20px;
+  }
+
+  .post-content h3 {
+    font-size: 17px;
+  }
+}
