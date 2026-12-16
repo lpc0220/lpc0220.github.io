@@ -66,22 +66,22 @@ Shapes are whole atoms, including both peers for CTA group 2. N=256 except for s
 | Layout | Form | Atom M × N × K | SMs | SMEM-A cycles/atom | TMEM-A cycles/atom |
 | --- | --- | --- | ---: | ---: | ---: |
 | A | Normal | 256 × 256 × 16 | 2 | 128.1 | 128.1 |
-| A | `.sp` | 256 × 256 × 32 | 2 | 128.1 | — |
-| B | Normal | 128 × 256 × 16 | 2 | 64.1 | — |
-| C | `.sp` | 128 × 256 × 32 | 2 | 128.1 | — |
+| A | `.sp` | 256 × 256 × 32 | 2 | 128.1 | 128.1 |
+| B | Normal | 128 × 256 × 16 | 2 | 64.1 | 64.1 |
+| C | `.sp` | 128 × 256 × 32 | 2 | 128.1 | 128.1 |
 | D | Normal | 128 × 256 × 16 | 1 | 128.2 | 128.1 |
-| D | `.ws` | 128 × 256 × 16 | 1 | 138.2 | — |
+| D | `.ws` | 128 × 256 × 16 | 1 | 138.2 | 138.2 |
 | D | `.sp` | 128 × 256 × 32 | 1 | 160.1 | 128.1 |
-| D | `.ws.sp` | 128 × 128 × 32 | 1 | 96.1 | — |
+| D | `.ws.sp` | 128 × 128 × 32 | 1 | 96.1 | 76.1 |
 | E | `.ws` | 64 × 256 × 16 | 1 | 80.2 | 76.1 |
-| E | `.ws`, B-collector fill/use | 64 × 256 × 16 | 1 | 64.2 | — |
+| E | `.ws`, B-collector fill/use | 64 × 256 × 16 | 1 | 64.2 | 64.2 |
 | E | `.ws.sp` | 64 × 128 × 32 | 1 | 80.1 | 76.1 |
 | F | Normal | 64 × 256 × 16 | 1 | 128.2 | 128.1 |
-| F | `.sp` | 64 × 256 × 32 | 1 | 144.1 | — |
-| G | `.ws` | 32 × 256 × 16 | 1 | 76.2 | — |
-| G | `.ws.sp` | 32 × 128 × 32 | 1 | 76.1 | — |
+| F | `.sp` | 64 × 256 × 32 | 1 | 144.1 | 128.1 |
+| G | `.ws` | 32 × 256 × 16 | 1 | 76.2 | 76.1 |
+| G | `.ws.sp` | 32 × 128 × 32 | 1 | 76.1 | 76.1 |
 
-*BF16 inputs, FP32 accumulation, GB200 (`sm_100a`) at about 2.06 GHz. Steady-state rate of 2048 back-to-back atoms and one commit, minimum of 3 repetitions (≤0.2% spread); operand preparation excluded; compiler version not recorded. B stays in shared memory. "—" means not measured, not unsupported. Other data types we measured took the same cycles per atom at their own dense K, such as FP8 at K=32.*
+*BF16 inputs, FP32 accumulation, GB200 (`sm_100a`) at about 2.06 GHz. Steady-state rate of 2048 back-to-back atoms and one commit, minimum of 3 repetitions (≤0.2% spread); operand preparation excluded; compiler version not recorded. B stays in shared memory. Other data types we measured took the same cycles per atom at their own dense K, such as FP8 at K=32.*
 
 ## Where each layout fits
 
