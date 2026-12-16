@@ -4,10 +4,10 @@ title: "Choose Among 7 MMA Data-Path Layouts"
 author: "Pengcheng Li"
 date: "2026-12-15"
 description: "Compare Blackwell's seven tcgen05 MMA layouts, their use cases, and recorded atom rates for shared-memory and tensor-memory inputs."
-series: "Effective GPU Kernel Programming · Item 145"
+series: "Effective GPU Kernel Programming · Item 144"
 ---
 
-*Effective GPU Kernel Programming · Item 145*
+*Effective GPU Kernel Programming · Item 144*
 
 ## Seven layouts, selected by M, CTA group, sparsity, and .ws
 
@@ -93,7 +93,7 @@ Shapes are whole atoms, including both peers for CTA group 2. N=256 except for s
 
 **D (full datapath): start here for a 128-row tile in one CTA.** It needs no cross-CTA protocol. `.ws` at M=128 stays in layout D and is slower: 138.2 versus 128.2 cycles at M128N256. `.sp` takes 160.1 cycles with SMEM-A but 128.1 with TMEM-A, the full twofold sparse rate. `.ws.sp` at M128N128 likewise drops from 96.1 to 76.1 cycles with TMEM-A.
 
-**E (full datapath): pack 64-row products across both lane halves.** A 64-by-N result occupies 128 lanes and N/2 columns. It takes 80.2 cycles with SMEM-A and 76.1 with TMEM-A, versus layout F's 128.2; TMEM-A also allows a different A per half. A B-collector fill/use chain reaches 64.2. Count any copy into TMEM; see [item 7][ws].
+**E (full datapath): pack 64-row products across both lane halves.** A 64-by-N result occupies 128 lanes and N/2 columns. It takes 80.2 cycles with SMEM-A and 76.1 with TMEM-A, versus layout F's 128.2; TMEM-A also allows a different A per half. A B-collector fill/use chain reaches 64.2. Count any copy into TMEM; see [item 6][ws].
 
 **F (half datapath): keep the normal 64-row layout only when adapting to E costs more.** It takes 128.2 cycles and has no atom-rate advantage at this shape. `.sp` takes 144.1 cycles with SMEM-A but 128.1 with TMEM-A, again the full twofold sparse rate.
 

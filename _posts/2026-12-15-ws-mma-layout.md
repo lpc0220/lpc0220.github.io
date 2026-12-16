@@ -4,10 +4,10 @@ title: "Dual-Pack 64-Row Products with the .ws MMA Layout"
 author: "Pengcheng Li"
 date: "2026-12-15"
 description: "Use Blackwell's .ws layout for 64-row products, pack results across both TMEM lane halves, and compare SMEM and TMEM operand rates."
-series: "Effective GPU Kernel Programming · Item 7"
+series: "Effective GPU Kernel Programming · Item 6"
 ---
 
-*Effective GPU Kernel Programming · Item 7*
+*Effective GPU Kernel Programming · Item 6*
 
 ## A 64-row product leaves half the lanes unused
 
