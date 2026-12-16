@@ -13,15 +13,15 @@ series: "Effective GPU Kernel Programming · Item 145"
 
 Blackwell's `tcgen05.mma` has seven data-path layouts, A–G. They determine how the matrix work and the TMEM result are organized. They are **layouts, not numerical formats or distinct opcodes**. The layout is decided only by M, the CTA group, sparsity, and `.ws`; N, K, and the data type must be legal for that layout but do not change it. The [PTX specification][ptx] defines:
 
-| Layout | M | CTA group | Sparsity | `.ws` | Legal N |
+| Layout | M | CTA group | Sparsity | MMA form | Legal N |
 | --- | ---: | ---: | --- | --- | --- |
-| A | 256 | 2 | Dense or sparse | No | 16–256, step 16 |
-| B | 128 | 2 | Dense | No | 16–256, step 16 |
-| C | 128 | 2 | Sparse | No | 16–256, step 16 |
-| D | 128 | 1 | Dense or sparse | Either | 8–256, step 8; `.ws`: 64, 128, 256 |
-| E | 64 | 1 | Dense or sparse | Yes | 64, 128, 256 |
-| F | 64 | 1 | Dense or sparse | No | 8–256, step 8 |
-| G | 32 | 1 | Dense or sparse | Yes | 64, 128, 256 |
+| A | 256 | 2 | Dense or sparse | Normal only | 16–256, step 16 |
+| B | 128 | 2 | Dense | Normal only | 16–256, step 16 |
+| C | 128 | 2 | Sparse | Normal only | 16–256, step 16 |
+| D | 128 | 1 | Dense or sparse | Normal or `.ws` | 8–256, step 8; `.ws`: 64, 128, 256 |
+| E | 64 | 1 | Dense or sparse | `.ws` only | 64, 128, 256 |
+| F | 64 | 1 | Dense or sparse | Normal only | 8–256, step 8 |
+| G | 32 | 1 | Dense or sparse | `.ws` only | 64, 128, 256 |
 
 *N steps are for FP16/BF16. Sparse `.ws` allows only N = 64 or 128; `i8`, `ti16`, and some `f8f6f4` forms use coarser N steps (PTX Table 50). Layouts C and F use half the datapath lanes.*
 
