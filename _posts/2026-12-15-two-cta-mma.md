@@ -9,42 +9,36 @@ series: "Effective GPU Kernel Programming · Item 1"
 
 *Effective GPU Kernel Programming · Item 1*
 
-## Problem: independent CTAs repeat operand delivery
+## Independent CTAs repeat operand delivery
 
-A GEMM kernel can have well-pipelined loads and efficient tensor-core instructions yet deliver the same operand tile into several CTAs' shared memories. Each CTA needs its own operands, even when its neighbor has already loaded some of them. L2 reuse can reduce HBM traffic, but it does not eliminate those separate shared-memory fills.
+A GEMM kernel can have well-pipelined loads and efficient tensor-core instructions yet stage the same operand tile in several CTAs' shared memories. L2 reuse can reduce HBM traffic; it does not remove those separate shared-memory fills.
 
-Consider BF16 GEMM with FP32 accumulation. To compute a 256-by-256 output region using independent 128-by-128 CTA tiles, four CTAs evaluate:
+Consider BF16 GEMM with FP32 accumulation, computing a 256-by-256 output region with four independent 128-by-128 CTA tiles:
 
 ```text
 C00 += A0 × B0       C01 += A0 × B1
 C10 += A1 × B0       C11 += A1 × B1
 ```
 
-For a reduction stage of 64 elements, each A slice contains 128-by-64 BF16 values and each B slice contains 64-by-128. Each slice occupies 16 KiB. Across the four independent CTAs, A0, A1, B0, and B1 are each staged twice: **128 KiB of logical operand delivery per reduction stage** for this output region.
+With a reduction stage of 64, each A slice (128×64) and B slice (64×128) occupies 16 KiB. The four CTAs stage A0, A1, B0, and B1 twice each: **128 KiB per reduction stage**. A wider N tile per CTA reduces duplication but enlarges each CTA's B staging, which can cost pipeline depth.
 
-Making each independent CTA's N tile wider can reduce duplication, but it increases that CTA's B staging footprint. A deeper operand pipeline may then stop fitting in shared memory. The question is how to obtain the reuse of a larger tile without requiring every CTA to hold all its operands privately.
+## Make the MMA tile larger than one CTA's operand tile
 
-## Insight: share the MMA tile across a CTA pair
+Blackwell's `tcgen05.mma.cta_group::2` executes one MMA across two CTAs, using operands and tensor memory from both. With a joint 256-by-256 tile, each peer stages 128 rows of A and 128 columns of B, and the joint MMA forms all four products. The pair stages each slice once, **64 KiB per reduction stage**, while each peer holds only 32 KiB.
 
-Blackwell's `tcgen05.mma.cta_group::2` lets two cooperating CTAs execute one joint MMA using their distributed operand storage and tensor memory. For the dense BF16 case here, choose a joint output tile with M=256 and N=256. Each peer stages 128 rows of A and 128 columns of B; the joint MMA forms all four products above.
-
-The central insight is **to make the computational tile larger than one CTA's private operand tile**. The two peers collectively stage A0, A1, B0, and B1 once, for **64 KiB per reduction stage**, while each peer still holds only 32 KiB of A-plus-B data.
-
-This byte count compares the same 256-by-256 output region. It counts logical operand payload staged from the global-memory hierarchy into shared memory, excluding output traffic, padding, and transaction overhead. It is not a claim that HBM traffic or kernel time will halve.
+These counts are logical operand payload staged into shared memory for the same output region, excluding output traffic and transaction overhead. They do not imply that HBM traffic or runtime halves.
 
 ![Logical operand delivery for four independent CTA tiles versus a cooperative two-CTA tile.](/assets/images/two-cta-mma/two-cta-mma.svg)
 
 *The same output region requires four independent 128-by-128 tiles or one cooperative 256-by-256 tile. The diagram shows logical slices, not physical SMEM swizzles or TMEM addresses.*
 
-The [PTX specification][ptx] defines the supported shapes, operand layouts, and issue granularity. A two-CTA MMA is also distinct from **TMA multicast**. The former computes with peer-owned operand slices; the latter broadcasts a copy's payload to selected CTAs. Selecting `cta_group::2` on a TMA copy changes completion-barrier routing and does not by itself request a payload broadcast. Build the load path around the actual slices each peer needs.
+Two-CTA MMA is distinct from TMA multicast: the former computes with peer-owned slices; the latter broadcasts one copy's payload to several CTAs. `cta_group::2` on a TMA copy changes completion-barrier routing; it does not request a broadcast. The [PTX specification][ptx] defines the supported shapes and operand layouts.
 
-Both CTAs stage their own operands and drain their output rows; one designated thread issues the joint MMA. The pipeline must wait for both peers’ loads before issuing, for MMA completion before reusing operand buffers, and for accumulator completion before the epilogues read TMEM. Allocation and teardown must preserve both peers’ resource lifetimes.
+Both CTAs load their slices and drain their output rows; one thread issues the joint MMA. The pipeline must wait for both peers' loads before issue, for MMA completion before reusing operand buffers, and for accumulator completion before the epilogues read TMEM. Allocation and teardown must cover both peers.
 
-## Evidence: wide-N gains, narrow-N overhead
+## Wide N gains; narrow N does not
 
-Our May 18 GB200 engineering log compared one-CTA and two-CTA BF16 GEMMs on the same GPU using the same fill mode and a raster advancing along N. Both designs used K stages of 64 and five operand stages. The one-CTA design used N=128; the cooperative design used N=256 for wide-N problems and a smaller N tile for the narrow case.
-
-Selected recorded results are:
+The comparison below uses BF16 GEMM on GB200 with the same GPU, input fill, and raster along N. Both kernels use K stages of 64 and five operand stages. The one-CTA kernel uses N=128 per CTA; the two-CTA kernel uses N=256 per pair for wide N and a 128-column pair tile for N=128.
 
 | GEMM shape (M, N, K) | One CTA (TFLOP/s) | Two CTAs (TFLOP/s) | Two-CTA speedup |
 | --- | ---: | ---: | ---: |
@@ -53,26 +47,20 @@ Selected recorded results are:
 | (30720, 2048, 4096) | 1543 | 1934 | 1.25× |
 | (30720, 128, 2048) | 702 | 689 | 0.98× |
 
-These are historical whole-kernel comparisons, not an isolated measurement of operand sharing. The designs differ in tile geometry and coordination, and the quoted table does not preserve the exact compiler version or complete clock telemetry. Use the results as evidence of the observed trade-off, rather than as a current benchmark guarantee.
+*Whole-kernel results; the designs differ in tile geometry and coordination, so they do not isolate operand sharing. Compiler version not recorded.*
 
-The wide-N results improved by roughly 23–25%, while the selected narrow-N case slightly favored one CTA. The analytical twofold reduction in staged payload did not become a twofold speedup. Matrix execution, epilogue work, cache behavior, and cluster coordination all remain in the runtime.
+Wide N gained 23–25%; the narrow case slightly favored one CTA. Halving the staged payload did not halve runtime: MMA execution, the epilogue, cache behavior, and cluster coordination remain. To attribute a gain to a mechanism, profile the load, MMA, and epilogue roles as in the [profiling article][profiling].
 
-For a new implementation, use the tools described in the [profiling article][profiling] to check the proposed mechanism: attribute time to load, MMA, and epilogue roles; examine operand traffic; and inspect exposed readiness or reuse waits. The historical table alone cannot establish how much of its gain came from each mechanism.
+## When to use it
 
-## Applicability and trade-offs
+Use a two-CTA tile when adjacent output tiles reuse operands, the joint M/N shape is well utilized, and a wider independent tile would cost shared memory or pipeline depth. Choose tile width and stage count together.
 
-This technique is promising when adjacent output tiles reuse operands, the joint M/N shape is well utilized, and an independent wider tile would consume too much shared memory or force a shallower pipeline. It is particularly useful to consider tile width and stage count together rather than tuning them independently.
-
-Keep a one-CTA path for work that does not amortize cooperation. Narrow N alone is insufficient: a joint 256-by-128 tile still shares B delivery, and its arithmetic rate is comparable to two independent 128-by-128 tiles on the same two SMs. Short MMA chains, incompatible sparse selections, or resource-heavy epilogues can change the balance. Two-CTA execution adds initialization, completion routing, and a joint resource lifetime; a peer delayed in loading or draining its accumulator can hold up the pair. [Item 2][one-cta] develops these cases.
-
-For sparse attention and other irregular kernels, first check whether the paired work items actually reuse operands. Combining unrelated sparse lists can introduce extra work that outweighs the sharing. Even for dense GEMM, tile order and L2 locality matter. Compare complete configurations using the [same-work, same-GPU measurement procedure][measurement].
-
-The wider tile is one design choice, not a promise of higher hardware peak. [CUTLASS's Blackwell GEMM documentation][cutlass] presents one-SM and two-SM schedules as alternatives for supported shapes and resource budgets.
+Keep a one-CTA path for work that does not amortize cooperation. Narrow N alone is not that case: a joint 256-by-128 tile still shares B, at about the same arithmetic rate as two independent 128-by-128 tiles on the same two SMs. Short MMA chains, incompatible sparse selections, and heavy epilogues can tip the balance, and a peer that is late loading or draining stalls the pair; [item 2][one-cta] covers these cases. For sparse or irregular kernels, first confirm that paired work items share operands. Compare complete configurations under [matched measurement][measurement]; [CUTLASS][cutlass] likewise offers one-SM and two-SM schedules as alternatives.
 
 ## Things to remember
 
-- **Use a cooperative MMA tile to obtain more reuse per private operand buffer.** For the example here, two peers produce a joint 256-by-256 tile while each stages only a 128-by-64 slice of A and a 64-by-128 slice of B.
-- **Compare equal output work and complete pipelines.** Sharing can reduce staged traffic and preserve pipeline depth; cluster coordination, accumulator storage, tails, and cache locality decide whether it improves runtime.
+- **Use a cooperative MMA tile to get more reuse per private operand buffer.** Here, each peer stages a 128×64 A slice and a 64×128 B slice for a joint 256×256 tile.
+- **Compare equal output work and complete pipelines.** Shared staging can preserve pipeline depth; coordination, accumulator storage, tails, and cache locality decide the runtime.
 
 [ptx]: https://docs.nvidia.com/cuda/parallel-thread-execution/
 [cutlass]: https://docs.nvidia.com/cutlass/latest/media/docs/cpp/blackwell_functionality.html
