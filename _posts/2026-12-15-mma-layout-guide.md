@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "Choose Among the Seven MMA Data-Path Layouts"
+title: "Choose Among 7 MMA Data-Path Layouts"
 author: "Pengcheng Li"
 date: "2026-12-15"
 description: "Compare Blackwell's seven tcgen05 MMA layouts, their use cases, and recorded atom rates for shared-memory and tensor-memory inputs."
