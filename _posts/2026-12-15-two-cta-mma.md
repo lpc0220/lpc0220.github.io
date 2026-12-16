@@ -124,7 +124,7 @@ For a new implementation, use the tools described in the [profiling article][pro
 
 This technique is promising when adjacent output tiles reuse operands, the joint M/N shape is well utilized, and an independent wider tile would consume too much shared memory or force a shallower pipeline. It is particularly useful to consider tile width and stage count together rather than tuning them independently.
 
-Keep a one-CTA path for shapes that do not amortize cooperation. A narrow N dimension may not make enough use of the cooperative tile. Small grids, ragged edges, or resource-heavy epilogues can also change the balance. Two-CTA execution adds initialization, completion routing, and a joint resource lifetime; a peer delayed in loading or draining its accumulator can hold up the pair.
+Keep a one-CTA path for work that does not amortize cooperation. Narrow N alone is insufficient: a joint 256-by-128 tile still shares B delivery, and its arithmetic rate is comparable to two independent 128-by-128 tiles on the same two SMs. Short MMA chains, incompatible sparse selections, or resource-heavy epilogues can change the balance. Two-CTA execution adds initialization, completion routing, and a joint resource lifetime; a peer delayed in loading or draining its accumulator can hold up the pair. [Item 2][one-cta] develops these cases.
 
 For sparse attention and other irregular kernels, first check whether the paired work items actually reuse operands. Combining unrelated sparse lists can introduce extra work that outweighs the sharing. Even for dense GEMM, tile order and L2 locality matter. Compare complete configurations using the [same-work, same-GPU measurement procedure][measurement].
 
@@ -139,6 +139,7 @@ The wider tile is one design choice, not a promise of higher hardware peak. [CUT
 [cutlass]: https://docs.nvidia.com/cutlass/latest/media/docs/cpp/blackwell_functionality.html
 [profiling]: https://lpc0220.github.io/blog/profiling-gpu-kernels/
 [measurement]: https://lpc0220.github.io/blog/fair-gpu-kernel-measurement/
+[one-cta]: https://lpc0220.github.io/blog/one-cta-mma/
 
 <!-- Authoring sources, relative to this file:
 ../../../knowledge/instructions/mma/tcgen05_mma.md
