@@ -41,6 +41,24 @@ The data type sets K: a dense atom spans 32 bytes of each A row, and sparsity do
 
 *Some targets add larger K forms for the FP8 and FP4 kinds, such as K=96 for `mxf4` on `sm_103a` and `sm_107a`; see PTX Table 50 and its target notes.*
 
+## Where the output tile lands in TMEM
+
+Each layout places a CTA's part of the output tile differently across TMEM's 128 lanes and 32-bit columns. In the two-CTA layouts A–C, each CTA holds half the rows in its own TMEM: the even CTA the first half, the odd CTA the second.
+
+| Layout | Rows per CTA | Lanes used | Columns used | Lane of (m, n) | Column of (m, n) |
+| --- | ---: | --- | ---: | --- | --- |
+| A | 128 | All 128 | N | `m` | `n` |
+| B | 64 | All 128 | N/2 | `m + 64*(n/(N/2))` | `n % (N/2)` |
+| C | 64 | 16 of every 32 | N | `32*(m/16) + m%16 + a` | `n` |
+| D | 128 | All 128 | N | `m` | `n` |
+| E | 64 | All 128 | N/2 | `m + 64*(n/(N/2))` | `n % (N/2)` |
+| F | 64 | 16 of every 32 | N | `32*(m/16) + m%16 + a` | `n` |
+| G | 32 | All 128 | N/4 | `m + 32*(n/(N/4))` | `n % (N/4)` |
+
+*Integer division. m is the row within the CTA's part of the tile and n the output column; columns are relative to the destination address. a is the lane alignment, 0 or 16, which A, D, and the sparsity metadata must share. Source: PTX data-path layout figures.*
+
+Warp w can access only lanes 32·(w mod 4) through 32·(w mod 4)+31, so the layout also decides what each epilogue warp drains. In A and D, a warp reads 32 rows across all N columns; in B and E, 32 rows of one column half; in G, all 32 rows of one column quarter; in C and F, 16 rows across all N columns.
+
 ## Measured atom rates
 
 Shapes are whole atoms, including both peers for CTA group 2. N=256 except for sparse `.ws`, which allows at most N=128.
