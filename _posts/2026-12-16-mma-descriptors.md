@@ -33,12 +33,12 @@ Take D = A·B, where A is M × K, B is K × N, and K is the dimension the produc
 | B | N × K | K | K-major | 0 |
 | B | K × N | N | N-major | 1 |
 
-Attention uses both cases on one tensor. Q is stored as tokens × head-dim, with head-dim contiguous. Which layout that is depends on the role head-dim plays in the product:
+Attention uses both cases on one tensor. Q is stored as tokens × head-dim, with head-dim contiguous. Which layout that is depends on the role head-dim plays in the product. With q query tokens, kv key-value tokens, and head-dim hd:
 
-| Product | Q is | Q's shape in D = A·B | Summed dimension K | Head-dim is | Q's layout |
-| --- | --- | --- | --- | --- | --- |
-| S = Q·K^T | A | M × K = tokens × head-dim | Head-dim | K | K-major |
-| dK = dS^T·Q | B | K × N = tokens × head-dim | Tokens | N | N-major |
+| Product | Shapes | M | K (summed) | N | Q's role | Head-dim is | Q's layout |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S = Q·K^T | [q × hd]·[hd × kv] | q | hd | kv | A, M × K | K | K-major |
+| dK = dS^T·Q | [kv × q]·[q × hd] | kv | q | hd | B, K × N | N | N-major |
 
 The bytes are the same in both products; only the role of head-dim changes.
 
