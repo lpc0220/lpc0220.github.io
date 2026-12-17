@@ -81,7 +81,7 @@ Shapes are whole atoms, including both peers for CTA group 2. N=256 except for s
 | G | `.ws` | 32 × 256 × 16 | 1 | 76.2 | 76.1 |
 | G | `.ws.sp` | 32 × 128 × 32 | 1 | 76.1 | 76.1 |
 
-*BF16 inputs, FP32 accumulation, GB200 (`sm_100a`) at about 2.06 GHz. Steady-state rate of 2048 back-to-back atoms and one commit, minimum of 3 repetitions (≤0.2% spread); operand preparation excluded; compiler version not recorded. B stays in shared memory. Other data types we measured took the same cycles per atom at their own dense K, such as FP8 at K=32.*
+*BF16 inputs, FP32 accumulation, GB200 (`sm_100a`) at about 2.06 GHz. Steady-state rate of 2048 back-to-back atoms and one commit, minimum of 3 repetitions (≤0.2% spread); operand preparation excluded; compiler version not recorded. B stays in shared memory. Other measured data types took the same cycles per atom at their own dense K, such as FP8 at K=32.*
 
 ## Where each layout fits
 

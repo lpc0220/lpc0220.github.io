@@ -11,21 +11,21 @@ series: "Effective GPU Kernel Programming · 01"
 
 A GPU kernel can execute fewer instructions and still run slower. A warp can spend most of its time waiting without being the cause of the slowdown. Even a detailed trace can reverse the apparent winner between two implementations.
 
-These are situations we encountered while developing GEMM and attention kernels on Blackwell. The useful question was rarely just *where is time spent?* It was *which dependency prevents the next useful operation from proceeding, and what code creates it?*
+These situations arise when developing GEMM and attention kernels on Blackwell. The useful question is rarely just *where is time spent?* It is *which dependency prevents the next useful operation from proceeding, and what code creates it?*
 
-This first article in **Effective GPU Kernel Programming** describes how we answer that question. We combine runtime counters, the instructions that actually execute, and warp-level timelines. Examples come from our kernel development logs; the capture commands use Nsight Compute and IKET.
+This first article in **Effective GPU Kernel Programming** describes how to answer that question by combining runtime counters, the instructions that actually execute, and warp-level timelines. The capture commands use Nsight Compute and IKET.
 
 ## Three views of the same kernel
 
 In a warp-specialized kernel, different warps load operands, issue matrix operations, compute softmax, drain accumulators, or acquire work. Their activities overlap. A kernel-wide utilization number combines these roles and can hide the dependency limiting progress.
 
-We use three complementary views:
+Three complementary views help:
 
 | Question | Tool | Evidence |
 | --- | --- | --- |
 | What executes, and where are the runtime symptoms? | Nsight Compute (NCU) | Memory traffic, execution counts, sampled stalls, and resource utilization |
-| Which role and code produced those instructions? | Disassembly and our SASS attribution tools | Register dependencies, spills, uniform arithmetic, and role ownership |
-| How do producers and consumers progress together? | IKET and our WARP_PROF | Compute/wait intervals, buffer handoffs, and skew between work items |
+| Which role and code produced those instructions? | Disassembly and control-flow attribution | Register dependencies, spills, uniform arithmetic, and role ownership |
+| How do producers and consumers progress together? | IKET or a custom in-kernel tracer | Compute/wait intervals, buffer handoffs, and skew between work items |
 
 For example, a long MMA-warp wait does not immediately justify optimizing the wait instruction. The load warp may be delivering operands late, softmax may not have published probabilities, or the epilogue may still own an accumulator buffer. Follow the blocked dependency to its producer before choosing a transformation.
 
@@ -43,7 +43,7 @@ ncu --import kernel.ncu-rep --page details
 ncu-ui kernel.ncu-rep
 ```
 
-Here `./build/kernel` and `my_kernel` are placeholders. Choose the matching launch deliberately; skipping five launches is not a prescription for sufficient warmup. The [NCU CLI guide][ncu-cli] documents launch filtering, section selection, and report export. In the UI, correlate source and SASS with the collected execution and stall data; our automation reads the same report through NCU's Python interface.
+Here `./build/kernel` and `my_kernel` are placeholders. Choose the matching launch deliberately; skipping five launches is not a prescription for sufficient warmup. The [NCU CLI guide][ncu-cli] documents launch filtering, section selection, and report export. In the UI, correlate source and SASS with the collected execution and stall data; NCU's Python report interface exposes the same data to scripts.
 
 Keep three distinctions explicit:
 
@@ -57,7 +57,7 @@ Also read each metric's denominator. An L2 read hit rate and an L2 reduction hit
 
 Compile the optimized kernel with `-lineinfo` and keep its matching binary and source. PTX expresses the proposed operations; SASS shows the compiled instructions, register choices, and scheduling that execute.
 
-A source line is useful attribution, but it is not a reliable warp-role identifier. Several roles can call the same inline barrier helper, and compiler transformations can move instructions away from their apparent source region. Our `sass_attrib.py` partitions the compiled control-flow graph around the warp dispatch, then assigns role names. `sass_warp.py` also supports focused inspection and comparisons between binaries.
+A source line is useful attribution, but it is not a reliable warp-role identifier. Several roles can call the same inline barrier helper, and compiler transformations can move instructions away from their apparent source region. Partitioning the compiled control-flow graph at the warp-dispatch branches assigns each basic block to a role, and the same partition supports per-role comparisons between binaries.
 
 The standard [CUDA binary utilities][binary-tools] provide the disassembly:
 
@@ -65,7 +65,7 @@ The standard [CUDA binary utilities][binary-tools] provide the disassembly:
 cuobjdump --dump-sass ./build/kernel > kernel.sass
 ```
 
-In NCU's source view, inspect the producer and consumer registers around a sampled instruction. Our additional CFG attribution follows each warp-dispatch branch to identify which role owns the code. Keep physical warps and logical roles separate: several warps may execute one shared role body.
+In NCU's source view, inspect the producer and consumer registers around a sampled instruction. Control-flow attribution then follows each warp-dispatch branch to identify which role owns the code. Keep physical warps and logical roles separate: several warps may execute one shared role body.
 
 ### Example: six barrier pointers became one base
 
@@ -77,7 +77,7 @@ The lesson is specific: address state can be the part that spills when arithmeti
 
 ## Trace handoffs, not just source regions
 
-[IKET (In-Kernel Event Tracing)][iket-guide] provides device-side markers and trace export. Our WARP_PROF records selected warp events into private buffers and exports timelines and statistics. We place markers around useful operations, waits, and work-item boundaries, then interpret them against the kernel's producer/consumer protocol.
+[IKET (In-Kernel Event Tracing)][iket-guide] provides device-side markers and trace export. A custom tracer can instead record selected warp events into per-warp buffers and export timelines and statistics. Place markers around useful operations, waits, and work-item boundaries, then interpret them against the kernel's producer/consumer protocol.
 
 For an already IKET-instrumented binary, a single-cluster capture is:
 
@@ -86,7 +86,7 @@ run-iket --output-dir ./iket_output --clobber \
   profile --enabled-cluster 0,0,0 --postprocess all -- ./kernel_iket
 ```
 
-The workload controls how many launches it executes. Open the resulting Perfetto trace to inspect the recorded regions. Run NCU and IKET captures separately; the [IKET guide][iket-guide] documents the profiling-resource conflicts. Our WARP_PROF backend provides another route to per-warp traces, with explicit control over local-cycle versus global-timer capture.
+The workload controls how many launches it executes. Open the resulting Perfetto trace to inspect the recorded regions. Run NCU and IKET captures separately; the [IKET guide][iket-guide] documents the profiling-resource conflicts. A custom tracer is another route to per-warp traces, with explicit control over local-cycle versus global-timer capture.
 
 An asynchronous issue needs particular care:
 
@@ -107,7 +107,7 @@ This is illustrative pseudocode. The producer marker does not timestamp transfer
 
 *Illustration, not a measured trace. Software markers show issue and consumer progress; they do not directly observe the hardware completion event.*
 
-Choose the clock and capture window for the question. WARP_PROF's `%clock64` mode gives local cycle timing; counters on different SMs cannot simply be placed on one shared axis. For cross-SM comparisons we use `%globaltimer`. Its observed granularity in our Blackwell captures was approximately **32 ns**, so short intervals are quantized. That observation is not a portable timer-resolution guarantee; the [PTX ISA][ptx-timers] defines the underlying timer registers.
+Choose the clock and capture window for the question. `%clock64` gives local cycle timing; counters on different SMs cannot simply be placed on one shared axis. For cross-SM comparisons, use `%globaltimer`. Its observed granularity in Blackwell captures was approximately **32 ns**, so short intervals are quantized. That observation is not a portable timer-resolution guarantee; the [PTX ISA][ptx-timers] defines the underlying timer registers.
 
 Record only the required CTAs, roles, and steady-state window. Check event counts for truncation before interpreting missing activity. Match producer and consumer events by buffer stage and generation: adjacent-looking events on a timeline need not refer to the same tile. This bookkeeping belongs in the trace exporter, so that a visual arrow represents a specific handoff rather than a guessed relationship.
 
@@ -128,15 +128,15 @@ One FMHA experiment compared a softmax-throttling option:
 | Build | Throttle on (TFLOP/s) | Throttle off (TFLOP/s) |
 | --- | ---: | ---: |
 | Clean | 1836.7 | 1797.8 |
-| WARP_PROF instrumented | 883.6 | 1203.8 |
+| Trace-instrumented | 883.6 | 1203.8 |
 
-The clean build favored throttling by about **2.2%**. The traced build favored disabling it by about **36%**. Identical instrumentation did not impose identical overhead: it disrupted the phase relationship responsible for the optimization. We recorded these values while investigating the overlap between the two softmax warp groups.
+The clean build favored throttling by about **2.2%**. The traced build favored disabling it by about **36%**. Identical instrumentation did not impose identical overhead: it disrupted the phase relationship responsible for the optimization. These values were recorded while investigating the overlap between the two softmax warp groups.
 
 Use the trace to investigate ordering and dependencies, and check its perturbation against the clean build. Sparse markers and shorter captures can reduce the disturbance. Establish the final performance result with clean binaries; the [measurement article][measurement] covers that procedure in detail.
 
 ## What to remember
 
-NCU locates runtime symptoms. SASS attribution connects them to instructions and warp roles. Warp timelines reveal the handoffs that aggregate counters cannot explain. Together, they let us turn a symptom into a testable code change—shorter address lifetimes, earlier loads, a different instruction sequence, or a revised buffer handoff—and verify its effect in the executable.
+NCU locates runtime symptoms. SASS attribution connects them to instructions and warp roles. Warp timelines reveal the handoffs that aggregate counters cannot explain. Together, they turn a symptom into a testable code change—shorter address lifetimes, earlier loads, a different instruction sequence, or a revised buffer handoff—and verify its effect in the executable.
 
 [ncu-guide]: https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html
 [iket-guide]: https://docs.nvidia.com/cutlass/latest/media/docs/pythonDSL/guides/iket_profiling.html

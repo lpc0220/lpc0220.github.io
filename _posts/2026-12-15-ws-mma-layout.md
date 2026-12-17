@@ -42,15 +42,13 @@ D0 = A0 × B0    // A0 in lanes 0–63
 D1 = A1 × B1    // A1 in lanes 64–127
 ```
 
-B0 and B1 are the two 128-column slices of B in shared memory. The TMEM-A form fits chains in which an earlier product already left a dual-packed intermediate in TMEM. Our numeric probe verifies this mapping with distinct A0 and A1.
+B0 and B1 are the two 128-column slices of B in shared memory. The TMEM-A form fits chains in which an earlier product already left a dual-packed intermediate in TMEM. A numeric probe with distinct A0 and A1 confirms this mapping.
 
-One elected thread issues the operation through our wrapper:
+One elected thread issues the PTX instruction:
 
-```cpp
-tcgen05_mma_ws_f16_ts_1sm(
-    d_tmem, a_tmem, b_desc,
-    make_idesc_bf16_f32(64, 256, false, false),
-    accumulate);
+```text
+// idesc: BF16 inputs, FP32 accumulation, M = 64, N = 256; p: accumulate into D
+tcgen05.mma.ws.cta_group::1.kind::f16 [d_tmem], [a_tmem], b_desc, idesc, p;
 ```
 
 Consumers must read layout E: the thread for lane `l` owns logical row `l % 64` in column half `l / 64`. A normal-layout reader assigns values to the wrong coordinates.

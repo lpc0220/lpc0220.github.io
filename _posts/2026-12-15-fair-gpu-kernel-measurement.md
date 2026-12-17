@@ -11,7 +11,7 @@ series: "Effective GPU Kernel Programming · 02"
 
 A performance improvement should survive a change in measurement order, another run of the same workload, and a check that both implementations actually perform the same operation. That sounds straightforward. In practice, a missing preprocessing step, a warm cache, or the first launch of a CUDA graph can produce a convincing result without any improvement to the kernel.
 
-This second article in **Effective GPU Kernel Programming** describes how we make comparisons fair. The [first article][profiling] explains how profiling leads to code changes. Here, the question is whether the resulting implementation is actually faster under the conditions we intend to report.
+This second article in **Effective GPU Kernel Programming** describes how to make comparisons fair. The [first article][profiling] explains how profiling leads to code changes. Here, the question is whether the resulting implementation is actually faster under the conditions being reported.
 
 ## Define the operation before starting the timer
 
@@ -26,7 +26,7 @@ Choose the input and output boundary first. Then time everything each implementa
 | Preparation reused across many invocations | State the reuse assumption and report its cost or amortization |
 | Partial-result merging, output conversion, or postprocessing | Inside when required to produce the agreed output |
 
-For example, one sparse-attention backward experiment sorted GPU-produced work counts on the CPU. The main kernel benefited from the new order, but its GPU event window omitted the device-to-host copy, CPU sort, and remap upload. We later moved ordering into device preprocessing and included it in the operation's GPU window. Those are different measurements, even if the main kernel is unchanged.
+For example, one sparse-attention backward experiment sorted GPU-produced work counts on the CPU. The main kernel benefited from the new order, but its GPU event window omitted the device-to-host copy, CPU sort, and remap upload. A later version moved ordering into device preprocessing and included it in the operation's GPU window. Those are different measurements, even if the main kernel is unchanged.
 
 A kernel-only result can still be useful. Label its input representation and excluded preparation explicitly. For a host-inclusive result, use synchronized wall-clock timing around the complete operation; GPU events alone do not account for CPU work outside their interval.
 
@@ -75,7 +75,7 @@ This gives an average over the batch, not a distribution of individual request l
 
 ## Warm the executable graph, not just the kernel
 
-Warming up individual launches does not warm a newly instantiated executable graph. In one decode experiment, we measured the same binary at batch 1 and KV length 1024 using a graph containing 200 kernel nodes:
+Warming up individual launches does not warm a newly instantiated executable graph. One decode experiment measured the same binary at batch 1 and KV length 1024 using a graph containing 200 kernel nodes:
 
 | Measurement setup | Reported time per kernel, amortized over the graph (µs) |
 | --- | ---: |

@@ -43,7 +43,7 @@ Independent traversal:
     CTA 1 visits only query block 1's selected KV blocks
 ```
 
-Our tested two-CTA VSA design used the combined traversal and did extra work: with 128-token blocks, it reached 0.4–0.5× the one-CTA throughput. This whole-kernel result applies to that pairing and traversal; the [VSA article][vsa] describes the tile organizations.
+A two-CTA VSA design that used the combined traversal did extra work: with 128-token blocks, it reached 0.4–0.5× the one-CTA throughput. This whole-kernel result applies to that pairing and traversal; the [VSA article][vsa] describes the tile organizations.
 
 ### One-CTA-only instruction forms
 

@@ -1,77 +1,86 @@
 ---
 layout: post
-title: "Lay Out MMA Operands as One Chain from Global to Tensor Memory"
+title: "Route MMA Operands Through GMEM, SMEM, and TMEM"
 author: "Pengcheng Li"
 date: "2026-12-16"
-description: "How Blackwell tcgen05.mma operands A and B are laid out in global, shared, and tensor memory, and which descriptor fields must agree."
+description: "What GMEM, SMEM, and TMEM each hold for a Blackwell tcgen05.mma, which instructions move data between them, and where to place the operands of a chained product."
 series: "Effective GPU Kernel Programming · Item 145"
 ---
 
 *Effective GPU Kernel Programming · Item 145*
 
-## Three memories, one operand
+## Three memories around one MMA
 
-A `tcgen05.mma` operand can pass through three memories before the tensor core reads it. Each step has its own layout rule, set in a different place: the tensor map on the host, the shared-memory and instruction descriptors in the MMA warp, and whatever code writes tensor memory. A mismatch produces wrong numbers, not an error.
+A `tcgen05.mma` reads its operands from SMEM and TMEM and writes its result to TMEM. The data starts and ends in GMEM. Each memory has a fixed role:
 
-| Memory | A | B | Layout set by |
-| --- | --- | --- | --- |
-| Global | Yes | Yes | The tensor's strides; TMA copies boxes from it |
-| Shared | Optional | Always | TMA tensor map (writer); MMA descriptor and transpose bit (reader) |
-| Tensor | Optional | Never | `tcgen05.st`, `tcgen05.cp`, or an earlier MMA |
+| Memory | Holds for the MMA | Layout |
+| --- | --- | --- |
+| GMEM | A, B, and the final D | A strided tensor with one contiguous dimension |
+| SMEM | B always; A optionally | Swizzled tiles, read through a 64-bit SMEM descriptor |
+| TMEM | D always; A optionally | 128 lanes of 32-bit columns, matrix rows on lanes |
 
-Choose the three layouts together, starting from global memory.
+B never lives in TMEM, and the MMA never writes D to SMEM. [Item 146][swizzle] covers the SMEM swizzle, and [item 147][descriptors] covers the descriptors that tie the GMEM and SMEM layouts together.
 
-## Global memory: the contiguous dimension becomes the shared-memory row
+## Paths between them
 
-TMA copies a box without transposing it. In a kernel, the box's inner dimension is one 128-byte swizzle row, 64 BF16 values, taken along the tensor's contiguous dimension. That dimension sets the operand's major-ness in shared memory:
+No instruction copies between GMEM and TMEM. Every transfer between them passes through SMEM or registers:
 
-- **K contiguous: K-major.** A 128-byte row holds 64 K values of one M or N index.
-- **M or N contiguous: MN-major.** A 128-byte row holds 64 M or N values at one K.
+| From → to | Instruction | Issued by |
+| --- | --- | --- |
+| GMEM → SMEM | TMA load, `cp.async.bulk.tensor` | One thread, with a tensor map |
+| SMEM → GMEM | TMA store | One thread, with a tensor map |
+| SMEM → TMEM | `tcgen05.cp` | One thread, with an SMEM descriptor |
+| Registers → TMEM | `tcgen05.st` | Each warp, into its own 32-lane quarter |
+| TMEM → registers | `tcgen05.ld` | Each warp, from its own 32-lane quarter |
+| Registers → SMEM | `st.shared`, `stmatrix` | Each thread |
+| A, B → D | `tcgen05.mma` | One thread; A from SMEM or TMEM, B from SMEM, D in TMEM |
 
-Our sparse-attention backward kernel stores Q and dO as [token, head-dim] and loads each 128-token tile as two subtiles of 64 head-dim values: 128 rows of 128 bytes, 16 KiB each.
+## A single GEMM: operands in SMEM, result in TMEM
 
-Transpose on the host only when the MMA kind cannot read MN-major, such as `.kind::mxf4` and `.kind::mxf4nvf4` (PTX Table 64). For static weights, a one-time transpose to K-major also lets A and B share one tensor-map configuration.
-
-## Shared memory: one tile, two readings
-
-The MMA reads shared memory through a 64-bit descriptor; the transpose bit for A or B in the instruction descriptor selects MN-major. Three things must match what TMA wrote:
-
-1. **Swizzle.** The tensor map and the descriptor both use 128-byte swizzling. The pattern repeats every 8 rows of 128 bytes and is applied to the absolute address, so place each tile on a 1024-byte boundary.
-2. **Strides.** The stride byte offset (SBO) is 1024 bytes in both modes: the next 8 rows. The leading byte offset (LBO) is unused for K-major (encoded as 16 bytes); for MN-major it is the distance to the next 64-element chunk along M or N.
-3. **K step.** Every dense atom reads 32 bytes of K per row, so one 128-byte row holds four atoms: 64 BF16, 128 FP8, or 256 FP4 K values. K-major advances 32 bytes along the row; MN-major advances one 128-byte row per K value, 2048 bytes for a BF16 atom.
-
-Because major-ness is a descriptor choice, one tile in shared memory can serve both orientations. The backward kernel contracts Q and dO over head-dim in one product and over tokens in another, from the same subtiles and with no transpose pass:
-
-```cpp
-// 128 tokens x 64 head-dim BF16, 128-byte swizzle; arguments: address, SBO, LBO, swizzle
-uint64_t q_k  = build_smem_desc_blackwell(q, 1024, 16,    B128);  // K = head-dim, +32 B per atom
-uint64_t q_mn = build_smem_desc_blackwell(q, 1024, 16384, B128);  // K = tokens, +2048 B per atom
-// The MN-major product also sets transpose-B in its instruction descriptor.
+```text
+GMEM --TMA--> SMEM (A, B) --MMA--> TMEM (D)
+TMEM --tcgen05.ld--> registers --convert--> SMEM --TMA store--> GMEM
 ```
 
-LBO 16384 bytes reaches the second 64-head-dim subtile, which an N=128 product needs. Restrictions come from PTX Tables 64 and 67: the MX FP4 kinds have no MN-major form, and `.kind::tf32` reads MN-major only with the 128-byte swizzle of 32-byte atomicity, which other kinds cannot use for MN-major.
+A and B travel from GMEM to SMEM and stay there. Copying A on into TMEM would only add a step, and B cannot go there. D accumulates in TMEM across the K loop, and the epilogue drains it through registers and SMEM.
 
-## Tensor memory: only A, packed along its lanes
+## A chained product: keep the next A in TMEM when its rows line up
 
-B cannot live in tensor memory. A can, in a fixed row-major format with no descriptor and no swizzle:
+When one product's result feeds the next, the intermediate is already in TMEM. A typical chain reads it into registers, transforms it, and writes it back for the next MMA:
+
+```text
+S = Q·K^T in TMEM --tcgen05.ld--> softmax in registers --> P
+P is the next A, rows = next M:  --tcgen05.st--> TMEM --> O += P·V
+otherwise:                        --st.shared--> SMEM --> next MMA
+```
+
+TMEM can hold only A, and only row-major: lane m holds row m of the next product's M. That fixes the choice:
+
+- **The intermediate is the next A, with its rows as the next M:** write it to TMEM with `tcgen05.st`. Each warp writes back the rows it read, and SMEM sees no traffic.
+- **The intermediate is the next B, or its rows are not the next M:** write it to SMEM, where the descriptor can read it K-major or MN-major.
+
+Attention's backward pass shows both cases. With S^T = K·Q^T in TMEM, KV positions sit on the lanes. P^T and dS^T are the A operands of dV = P^T·dO and dK = dS^T·Q, whose M is also KV, so both stay in TMEM. dQ = dS·K needs query positions as M, so dS goes to SMEM, where the MMA reads it M-major.
+
+## The TMEM layout of A
+
+A in TMEM has no descriptor and no swizzle:
 
 - **Rows on lanes,** following the MMA's data-path layout: row m on lane m for layout D; for `.ws` layout E, lane i + 64h holds row i of half h ([item 6][ws]).
 - **K packed into 32-bit columns:** two BF16, four FP8, or one TF32 value per column. Every dense atom reads 8 columns, and the next atom starts 8 columns later.
 
-D, by contrast, keeps one value per 32-bit column even for 16-bit outputs. Converting an FP32 tile of D into a BF16 A operand therefore halves its columns; the backward kernel writes the BF16 pairs into the first half of the columns each warp has just read.
-
-Data enters tensor memory from registers (`tcgen05.st`), from shared memory (`tcgen05.cp`), or as an earlier MMA's output. For an operand that starts in global memory, tensor memory only adds a copy: A belongs there when an earlier product or a register stage produced it. [Item 144][guide] compares atom rates with A in shared and tensor memory.
+D keeps one value per 32-bit column, even for 16-bit outputs. Converting an FP32 tile of D into a BF16 A operand therefore halves its columns, so the BF16 pairs can overwrite the first half of the FP32 columns just read, with no extra TMEM.
 
 ## Evidence
 
-- Our microbenchmarks build K-major, 128-byte-swizzled tiles on the host and check two-CTA BF16 products against host math, with maximum error 1.4e-6.
-- The `.ws` probe stores two different A halves in tensor memory with `tcgen05.st` and verifies both products, with maximum error 1.3e-6.
-- The backward kernel reads the same Q and dO subtiles K-major and MN-major. We have not measured whether MN-major reads change the atom rate.
+- A in TMEM runs at the same atom rate as A in SMEM for dense normal forms and removes the one-CTA sparse penalty, for example 160.1 to 128.1 cycles per M128 `.sp` atom ([item 144][guide]).
+- A `.ws` probe that writes two different A halves to TMEM with `tcgen05.st` verifies both products, with maximum error 1.3e-6.
 
 ## Things to remember
 
-- **Start from global memory.** Its contiguous dimension fixes the shared-memory major-ness, and the tensor map, descriptor strides, and transpose bit must all describe that one layout.
-- **Transpose with descriptors, not copies,** where the kind supports MN-major. Tensor memory holds only A, row-major and packed into 32-bit columns.
+- **GMEM reaches TMEM only through SMEM or registers.** Load A and B into SMEM with TMA; TMEM receives data from `tcgen05.cp`, `tcgen05.st`, or an MMA.
+- **Keep an intermediate in TMEM only when it is the next A** and its rows are the next product's M; otherwise route it through SMEM.
 
 [ws]: https://lpc0220.github.io/blog/ws-mma-layout/
 [guide]: https://lpc0220.github.io/blog/mma-layout-guide/
+[swizzle]: https://lpc0220.github.io/blog/swizzle/
+[descriptors]: https://lpc0220.github.io/blog/mma-descriptors/
