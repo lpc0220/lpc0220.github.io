@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="400" viewBox="0 0 920 400" role="img" aria-labelledby="title desc">
+  <title id="title">A tile with 128-byte rows in shared memory, without and with the 128-byte swizzle</title>
+  <desc id="desc">Each panel shows eight rows of eight 16-byte chunks. Without swizzle, chunk c of every row sits in slot c, so chunk 0 of all eight rows lies in banks 0 to 3. With the 128-byte swizzle, chunk c of line L sits in slot c XOR L, so chunk 0 of the eight rows lies in eight different slots and covers all 32 banks.</desc>
+  <style>
+    text{font-family:Arial,Helvetica,sans-serif;fill:#202d3c;font-size:17px}
+    .heading{font-size:21px;font-weight:700}
+    .label{font-size:15px;fill:#526174}
+    .code{font-family:Menlo,Consolas,monospace;font-size:16px}
+    .grid{stroke:#718096;stroke-width:1.2;fill:none}
+    .mark{stroke:#b42318;stroke-width:3;fill:none}
+    .note{font-size:16px;fill:#b42318}
+  </style>
+  <defs>
+    <g id="c0"><rect width="48" height="30" fill="#c8e3f6"/><text x="24" y="21" text-anchor="middle" class="code">0</text></g>
+    <g id="c1"><rect width="48" height="30" fill="#f6d8b3"/><text x="24" y="21" text-anchor="middle" class="code">1</text></g>
+    <g id="c2"><rect width="48" height="30" fill="#cfe8cf"/><text x="24" y="21" text-anchor="middle" class="code">2</text></g>
+    <g id="c3"><rect width="48" height="30" fill="#f3c9cf"/><text x="24" y="21" text-anchor="middle" class="code">3</text></g>
+    <g id="c4"><rect width="48" height="30" fill="#e0d4f0"/><text x="24" y="21" text-anchor="middle" class="code">4</text></g>
+    <g id="c5"><rect width="48" height="30" fill="#f7efb5"/><text x="24" y="21" text-anchor="middle" class="code">5</text></g>
+    <g id="c6"><rect width="48" height="30" fill="#cdeeea"/><text x="24" y="21" text-anchor="middle" class="code">6</text></g>
+    <g id="c7"><rect width="48" height="30" fill="#e6dccf"/><text x="24" y="21" text-anchor="middle" class="code">7</text></g>
+    <g id="plain">
+      <use href="#c0" x="0"/><use href="#c1" x="48"/><use href="#c2" x="96"/><use href="#c3" x="144"/>
+      <use href="#c4" x="192"/><use href="#c5" x="240"/><use href="#c6" x="288"/><use href="#c7" x="336"/>
+    </g>
+  </defs>
+  <rect width="920" height="400" fill="white"/>
+
+  <text x="262" y="31" text-anchor="middle" class="heading">No swizzle</text>
+  <text x="712" y="31" text-anchor="middle" class="heading">128-byte swizzle</text>
+  <text x="262" y="58" text-anchor="middle" class="label">slot = chunk</text>
+  <text x="712" y="58" text-anchor="middle" class="label">slot = chunk XOR (line mod 8)</text>
+
+  <use href="#plain" x="70" y="80"/>
+  <use href="#plain" x="70" y="110"/>
+  <use href="#plain" x="70" y="140"/>
+  <use href="#plain" x="70" y="170"/>
+  <use href="#plain" x="70" y="200"/>
+  <use href="#plain" x="70" y="230"/>
+  <use href="#plain" x="70" y="260"/>
+  <use href="#plain" x="70" y="290"/>
+
+  <g transform="translate(520,80)">
+    <use href="#c0" x="0"/><use href="#c1" x="48"/><use href="#c2" x="96"/><use href="#c3" x="144"/><use href="#c4" x="192"/><use href="#c5" x="240"/><use href="#c6" x="288"/><use href="#c7" x="336"/>
+  </g>
+  <g transform="translate(520,110)">
+    <use href="#c1" x="0"/><use href="#c0" x="48"/><use href="#c3" x="96"/><use href="#c2" x="144"/><use href="#c5" x="192"/><use href="#c4" x="240"/><use href="#c7" x="288"/><use href="#c6" x="336"/>
+  </g>
+  <g transform="translate(520,140)">
+    <use href="#c2" x="0"/><use href="#c3" x="48"/><use href="#c0" x="96"/><use href="#c1" x="144"/><use href="#c6" x="192"/><use href="#c7" x="240"/><use href="#c4" x="288"/><use href="#c5" x="336"/>
+  </g>
+  <g transform="translate(520,170)">
+    <use href="#c3" x="0"/><use href="#c2" x="48"/><use href="#c1" x="96"/><use href="#c0" x="144"/><use href="#c7" x="192"/><use href="#c6" x="240"/><use href="#c5" x="288"/><use href="#c4" x="336"/>
+  </g>
+  <g transform="translate(520,200)">
+    <use href="#c4" x="0"/><use href="#c5" x="48"/><use href="#c6" x="96"/><use href="#c7" x="144"/><use href="#c0" x="192"/><use href="#c1" x="240"/><use href="#c2" x="288"/><use href="#c3" x="336"/>
+  </g>
+  <g transform="translate(520,230)">
+    <use href="#c5" x="0"/><use href="#c4" x="48"/><use href="#c7" x="96"/><use href="#c6" x="144"/><use href="#c1" x="192"/><use href="#c0" x="240"/><use href="#c3" x="288"/><use href="#c2" x="336"/>
+  </g>
+  <g transform="translate(520,260)">
+    <use href="#c6" x="0"/><use href="#c7" x="48"/><use href="#c4" x="96"/><use href="#c5" x="144"/><use href="#c2" x="192"/><use href="#c3" x="240"/><use href="#c0" x="288"/><use href="#c1" x="336"/>
+  </g>
+  <g transform="translate(520,290)">
+    <use href="#c7" x="0"/><use href="#c6" x="48"/><use href="#c5" x="96"/><use href="#c4" x="144"/><use href="#c3" x="192"/><use href="#c2" x="240"/><use href="#c1" x="288"/><use href="#c0" x="336"/>
+  </g>
+
+  <path d="M70 80H454V320H70Z M70 110H454 M70 140H454 M70 170H454 M70 200H454 M70 230H454 M70 260H454 M70 290H454 M118 80V320 M166 80V320 M214 80V320 M262 80V320 M310 80V320 M358 80V320 M406 80V320" class="grid"/>
+  <path d="M520 80H904V320H520Z M520 110H904 M520 140H904 M520 170H904 M520 200H904 M520 230H904 M520 260H904 M520 290H904 M568 80V320 M616 80V320 M664 80V320 M712 80V320 M760 80V320 M808 80V320 M856 80V320" class="grid"/>
+
+  <rect x="70" y="80" width="48" height="240" class="mark"/>
+  <path d="M520 80h48v30h-48Z M568 110h48v30h-48Z M616 140h48v30h-48Z M664 170h48v30h-48Z M712 200h48v30h-48Z M760 230h48v30h-48Z M808 260h48v30h-48Z M856 290h48v30h-48Z" class="mark"/>
+
+  <text x="62" y="101" text-anchor="end" class="label">row 0</text>
+  <text x="62" y="311" text-anchor="end" class="label">row 7</text>
+  <text x="512" y="101" text-anchor="end" class="label">line 0</text>
+  <text x="512" y="311" text-anchor="end" class="label">line 7</text>
+
+  <text x="62" y="343" text-anchor="end" class="label">banks</text>
+  <text x="94" y="343" text-anchor="middle" class="label">0–3</text>
+  <text x="430" y="343" text-anchor="middle" class="label">28–31</text>
+  <text x="512" y="343" text-anchor="end" class="label">banks</text>
+  <text x="544" y="343" text-anchor="middle" class="label">0–3</text>
+  <text x="880" y="343" text-anchor="middle" class="label">28–31</text>
+
+  <text x="262" y="380" text-anchor="middle" class="note">Chunk 0 of 8 rows: banks 0–3 only, 8-way</text>
+  <text x="712" y="380" text-anchor="middle" class="note">Chunk 0 of 8 rows: all 32 banks</text>
+</svg>
