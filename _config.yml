@@ -3,8 +3,6 @@ description: >-
   Pengcheng Li's technical blog on AGI.
 url: "https://lpc0220.github.io"
 baseurl: ""
-author:
-  name: Pengcheng Li
 github_username: lpc0220
 
 theme: minima
