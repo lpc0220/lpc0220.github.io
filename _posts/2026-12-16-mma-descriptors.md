@@ -21,10 +21,10 @@ An MMA operand that TMA loads from GMEM into SMEM has its layout written down th
 
 ## K-major and MN-major
 
-Take D = A·B, where A is M × K, B is K × N, and K is the dimension the product sums over. In GMEM, each matrix has one contiguous dimension. TMA copies a box without reordering it, so the contiguous dimension stays contiguous in SMEM. With BF16 and the 128-byte swizzle, each 128-byte SMEM line holds 64 consecutive elements:
+Take D = A·B, where A is M × K, B is K × N, and K is the dimension the product sums over. In GMEM, each matrix has one contiguous dimension. TMA copies a box without reordering it, so the contiguous dimension stays contiguous in SMEM. Major-ness names that dimension:
 
-- **K contiguous: K-major.** Each line holds 64 K values of one row of A or one column of B.
-- **M or N contiguous: MN-major.** Each line holds 64 M or N values at one K.
+- **K-major:** consecutive K values of one row of A, or one column of B, are adjacent.
+- **MN-major:** consecutive M values of A, or N values of B, at one K are adjacent.
 
 | Operand | Stored row-major in GMEM as | Contiguous dimension | SMEM layout | Transpose bit |
 | --- | --- | --- | --- | --- |
