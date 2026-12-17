@@ -23,7 +23,7 @@ Choose the three layouts together, starting from global memory.
 
 ## Global memory: the contiguous dimension becomes the shared-memory row
 
-TMA copies a box without transposing it. In our kernels the box's inner dimension is one 128-byte swizzle row, 64 BF16 values, taken along the tensor's contiguous dimension. That dimension sets the operand's major-ness in shared memory:
+TMA copies a box without transposing it. In a kernel, the box's inner dimension is one 128-byte swizzle row, 64 BF16 values, taken along the tensor's contiguous dimension. That dimension sets the operand's major-ness in shared memory:
 
 - **K contiguous: K-major.** A 128-byte row holds 64 K values of one M or N index.
 - **M or N contiguous: MN-major.** A 128-byte row holds 64 M or N values at one K.
