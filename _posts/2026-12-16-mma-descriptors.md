@@ -33,7 +33,14 @@ Take D = A·B, where A is M × K, B is K × N, and K is the dimension the produc
 | B | N × K | K | K-major | 0 |
 | B | K × N | N | N-major | 1 |
 
-Attention uses both cases on one tensor. Q is stored as tokens × head-dim, so head-dim is contiguous. S = Q·K^T sums over head-dim, so Q is a K-major A. dK = dS^T·Q sums over tokens, so the same Q is an N-major B.
+Attention uses both cases on one tensor. Q is stored as tokens × head-dim, with head-dim contiguous. Which layout that is depends on the role head-dim plays in the product:
+
+| Product | Q is | Q's shape in D = A·B | Summed dimension K | Head-dim is | Q's layout |
+| --- | --- | --- | --- | --- | --- |
+| S = Q·K^T | A | M × K = tokens × head-dim | Head-dim | K | K-major |
+| dK = dS^T·Q | B | K × N = tokens × head-dim | Tokens | N | N-major |
+
+The bytes are the same in both products; only the role of head-dim changes.
 
 Transpose in a separate pass only when the MMA kind has no MN-major form: `.kind::mxf4`, `.kind::mxf4nvf4`, and the 6- and 4-bit types at dense K = 64 (PTX Table 64). Weights that never change can be transposed to K-major once, ahead of time.
 
