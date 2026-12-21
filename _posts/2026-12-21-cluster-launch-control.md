@@ -153,16 +153,14 @@ This is not a scheduler-only A/B. The CLC version also gave each warp its own ti
 
 Throughput did not change measurably. The gain is in the code: five steps between tiles became one instruction, and the counter reset and the cross-CTA spin-wait disappeared.
 
-**Static vs CLC, attention forward.** BF16 on GB200, CUDA 13.0: head dimension 128, 32 query heads. Each row changes only the scheduler; the rows come from different stages of one kernel's development, so compare within a row.
+**Static vs CLC, attention forward.** BF16 on GB200, CUDA 13.0: 8 sequences of 4,608 tokens, 32 query heads, 32 KV heads, head dimension 128. Each row changes only the scheduler; the rows come from different stages of one kernel's development, so compare within a row.
 
-| MMA | Batch × sequence | KV heads | Mask and tile order | Static (TFLOPS) | CLC (TFLOPS) | CLC change |
-| --- | --- | --- | --- | --- | --- | --- |
-| One-CTA | 128 × 240 | 4 | Full | ~915 | ~910 | −0.5% |
-| One-CTA | 8 × 4,608 | 4 | Full | ~1,600 | ~1,616 | +1% |
-| One-CTA | 8 × 4,608 | 32 | Full | 1,615 | 1,706 | +5.6% |
-| One-CTA | 8 × 4,608 | 32 | Causal, heaviest tile first | 1,468.6 | 1,495.3–1,496.3 | +1.9% |
-| One-CTA | 8 × 4,608 | 32 | Causal, L2-aware order | 1,541.7–1,545.4 | 1,525.6–1,526.8 | −1.1% |
-| Two-CTA ([item 1][two-cta]) | 8 × 4,608 | 32 | Full | 1,880.2 | 1,781.7 | −5.2% |
+| MMA | Mask and tile order | Static (TFLOPS) | CLC (TFLOPS) | CLC change |
+| --- | --- | --- | --- | --- |
+| One-CTA | Full | 1,615 | 1,706 | +5.6% |
+| One-CTA | Causal, heaviest tile first | 1,468.6 | 1,495.3–1,496.3 | +1.9% |
+| One-CTA | Causal, L2-aware order | 1,541.7–1,545.4 | 1,525.6–1,526.8 | −1.1% |
+| Two-CTA ([item 1][two-cta]) | Full | 1,880.2 | 1,781.7 | −5.2% |
 
 The L2-aware order groups tiles so that the CTAs running at the same time read the same K and V from L2. The causal rows come from three interleaved runs each.
 
@@ -174,7 +172,6 @@ Two more two-CTA measurements: at a later configuration, CLC and static tied (1,
 
 The causes are hypotheses:
 
-- **Short sequences.** Each CTA does only a few tiles, so stealing has little imbalance to fix and does not repay its handshake.
 - **Long sequences, causal masks, and variable lengths.** CTAs finish at different times, and CLC fills the tail that a static order leaves idle.
 - **L2-aware order.** CLC hands out tiles in an order the kernel does not control, breaking the grouping.
 - **Two-CTA.** Each slot's handshake spans both CTAs and twice the warps, and it costs more than the tail it removes.
@@ -185,7 +182,7 @@ The causes are hypotheses:
 - **Use CLC when tile costs vary or the GPU is shared:** causal masks, variable lengths, and sparse work lists. It balances without a counter and gives SMs back to higher-priority kernels.
 - **Prefer it to an atomic counter:** it was 23–61% faster on a small grouped-GEMM tail kernel and tied on a large dense GEMM. In two-CTA kernels, one multicast request also replaces the counter, its reset, and the peer relay.
 - **Keep a static order when the order is the optimization,** such as a raster or grouping that relies on which tiles run together. CLC does not guarantee an order.
-- **Measure short problems and two-CTA kernels,** where the handshake and the scheduler warp's registers can cost more than the balance gains. Measure a non-persistent launch as well.
+- **Measure two-CTA kernels,** where the handshake and the scheduler warp's registers can cost more than the balance gains. Measure a non-persistent launch as well.
 
 ## Things to remember
 
