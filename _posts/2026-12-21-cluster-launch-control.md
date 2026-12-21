@@ -124,7 +124,27 @@ Three rules keep the pair from hanging:
 
 ## Evidence
 
-**Atomic counter vs CLC, GEMM.** FP16 on GB200, CUDA 12.9: M = 4,864, N = 4,096, K = 7,168; 256 × 256 tiles on two-CTA clusters, 304 tiles. Both schedulers prefetch through a two-slot response ring.
+**Static vs CLC, variable-length attention.** BF16 causal attention forward on B200, CUDA 13, one-CTA MMA: 128 sequences of 29 to 291 tokens, 32 query heads, 4 KV heads, head dimension 128. Only the scheduler changed; best of three runs.
+
+| Scheduler | TFLOPS |
+| --- | --- |
+| Static | 185.2 |
+| CLC | 213.0 (+15.0%) |
+
+Sequence lengths and the causal mask make tile costs uneven. The explanation recorded with the measurement, a hypothesis: under the static order a few CTAs finish last with the long tiles while the others idle, and CLC rebalances them.
+
+**Atomic counter vs CLC, MoE grouped GEMM.** BF16 on GB200, compiler not recorded: 128 experts with skewed token counts; N × K = 1,536 × 2,048 (FC1) and 2,048 × 768 (FC2). A two-CTA kernel computes each expert's full 256-row tiles, then a one-CTA persistent kernel computes every expert's leftover rows in 128-row tiles: 12,272 rows in total for 112,368 tokens, 16,128 for 245,760. The table times the second kernel, counting unpadded rows only.
+
+| Tokens | Layer | Atomic counter (TFLOPS) | CLC (TFLOPS) | CLC change |
+| --- | --- | --- | --- | --- |
+| 112,368 | FC1 | 401 | 493 | +23% |
+| 112,368 | FC2 | 249 | 389 | +56% |
+| 245,760 | FC1 | 468 | 587 | +25% |
+| 245,760 | FC2 | 285 | 459 | +61% |
+
+This is not a scheduler-only A/B. The CLC version also gave each warp its own tile loop in place of a shared outer loop. Each number comes from one cold run, and the unchanged first-phase kernel varied by 5–15% between the same runs. The explanation recorded with the measurement, a hypothesis: the work is small and latency-bound, and CLC removes the GMEM round trip from each tile claim.
+
+**Atomic counter vs CLC, dense GEMM.** FP16 on GB200, CUDA 12.9: M = 4,864, N = 4,096, K = 7,168; 256 × 256 tiles on two-CTA clusters, 304 tiles. Both schedulers prefetch through a two-slot response ring.
 
 | Scheduler | TFLOPS |
 | --- | --- |
@@ -155,7 +175,7 @@ Two more two-CTA measurements: at a later configuration, CLC and static tied (1,
 The causes are hypotheses:
 
 - **Short sequences.** Each CTA does only a few tiles, so stealing has little imbalance to fix and does not repay its handshake.
-- **Long sequences and causal masks.** CTAs finish at different times, and CLC fills the tail that a static order leaves idle.
+- **Long sequences, causal masks, and variable lengths.** CTAs finish at different times, and CLC fills the tail that a static order leaves idle.
 - **L2-aware order.** CLC hands out tiles in an order the kernel does not control, breaking the grouping.
 - **Two-CTA.** Each slot's handshake spans both CTAs and twice the warps, and it costs more than the tail it removes.
 - **Non-persistent.** With equal items there is nothing to steal, and the hand-offs between items serialize the pipeline's drain and refill.
@@ -163,13 +183,13 @@ The causes are hypotheses:
 ## When to use it
 
 - **Use CLC when tile costs vary or the GPU is shared:** causal masks, variable lengths, and sparse work lists. It balances without a counter and gives SMs back to higher-priority kernels.
-- **Prefer it to an atomic counter in two-CTA kernels:** one multicast request replaces the counter, its reset, and the peer relay.
+- **Prefer it to an atomic counter:** it was 23–61% faster on a small grouped-GEMM tail kernel and tied on a large dense GEMM. In two-CTA kernels, one multicast request also replaces the counter, its reset, and the peer relay.
 - **Keep a static order when the order is the optimization,** such as a raster or grouping that relies on which tiles run together. CLC does not guarantee an order.
 - **Measure short problems and two-CTA kernels,** where the handshake and the scheduler warp's registers can cost more than the balance gains. Measure a non-persistent launch as well.
 
 ## Things to remember
 
-- **Use CLC for uneven work and a static order for locality, and A/B both on each kernel:** CLC gained 5.6% and lost 5.2% on two forms of one attention kernel.
+- **Use CLC for uneven work and a static order for locality, and A/B both on each kernel:** CLC gained 15% on variable-length attention and lost 5.2% on a two-CTA dense one.
 - **Launch the full grid, take the first tile from `blockIdx`, then steal with `try_cancel` until the first failure.** Free a response slot only after every lane's read has completed: proxy fence, `__syncwarp()`, then one arrive. In a two-CTA cluster, the leader's one multicast request feeds both CTAs.
 
 [two-cta]: https://lpc0220.github.io/blog/two-cta-mma/
