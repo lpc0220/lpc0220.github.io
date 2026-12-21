@@ -23,16 +23,23 @@ B never lives in TMEM, and the MMA never writes D to SMEM. [Item 146][swizzle] c
 
 ## Paths between them
 
-No instruction copies between GMEM and TMEM. Every transfer between them passes through SMEM or registers:
+No instruction copies between GMEM and TMEM, or from TMEM to SMEM. Those transfers pass through SMEM or registers:
 
 | From → to | Instruction | Issued by |
 | --- | --- | --- |
-| GMEM → SMEM | TMA load, `cp.async.bulk.tensor` | One thread, with a tensor map |
-| SMEM → GMEM | TMA store | One thread, with a tensor map |
+| GMEM → SMEM | `cp.async.bulk.tensor` (TMA) | One thread, with a tensor map |
+| GMEM → SMEM | `cp.async.bulk` | One thread, contiguous bytes, no tensor map |
+| GMEM → SMEM | `cp.async` | Each thread, 4, 8, or 16 bytes |
+| SMEM → GMEM | `cp.async.bulk.tensor`, `cp.async.bulk` | One thread |
+| SMEM → GMEM, adding into it | `cp.reduce.async.bulk.tensor`, `cp.reduce.async.bulk` | One thread |
+| SMEM → another CTA's SMEM | `cp.async.bulk` | One thread |
 | SMEM → TMEM | `tcgen05.cp` | One thread, with an SMEM descriptor |
+| TMEM → TMEM | `tcgen05.shift` | One thread; moves each row down one lane |
 | Registers → TMEM | `tcgen05.st` | Each warp, into its own 32-lane quarter |
 | TMEM → registers | `tcgen05.ld` | Each warp, from its own 32-lane quarter |
-| Registers → SMEM | `st.shared`, `stmatrix` | Each thread |
+| Registers ↔ SMEM | `st.shared`, `stmatrix`, `ld.shared`, `ldmatrix` | Each thread or warp |
+| Registers → another CTA's SMEM | `st.async` | Each thread |
+| Registers ↔ GMEM | `ld.global`, `st.global` | Each thread |
 | A, B → D | `tcgen05.mma` | One thread; A from SMEM or TMEM, B from SMEM, D in TMEM |
 
 ## A single GEMM: operands in SMEM, result in TMEM
