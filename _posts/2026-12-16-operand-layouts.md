@@ -81,7 +81,7 @@ Measured GB200 cycles per one-CTA atom ([item 144][guide]):
 
 - A in TMEM does not slow the dense atom.
 - The sparse atom covers twice the K of the dense atom and should take the same 128 cycles. With A in TMEM it does; with A in SMEM it takes 160.1 cycles, 25% longer.
-- A `.ws` probe that writes two different A halves to TMEM with `tcgen05.st` verifies both products, with maximum error 1.3e-6.
+- The `.ws` lane mapping was checked with one M64 × N256 × K64 product with A in TMEM. Lanes 0–63 held one 64-row A and lanes 64–127 a different one. The MMA multiplied the first A by N columns 0–127 and the second by N columns 128–255; both matched a CPU reference within 1.3e-6.
 
 ## Things to remember
 
