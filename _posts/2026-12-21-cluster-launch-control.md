@@ -159,10 +159,7 @@ Throughput did not change measurably. The gain is in the code: five steps betwee
 | --- | --- | --- | --- | --- |
 | One-CTA | Full | 1,615 | 1,706 | +5.6% |
 | One-CTA | Causal, heaviest tile first | 1,468.6 | 1,495.3–1,496.3 | +1.9% |
-| One-CTA | Causal, L2-aware order | 1,541.7–1,545.4 | 1,525.6–1,526.8 | −1.1% |
 | Two-CTA ([item 1][two-cta]) | Full | 1,880.2 | 1,781.7 | −5.2% |
-
-The L2-aware order groups tiles so that the CTAs running at the same time read the same K and V from L2. The causal rows come from three interleaved runs each.
 
 Two more two-CTA measurements: at a later configuration, CLC and static tied (1,689.4 vs 1,691.7 TFLOPS); in a configuration that gave the scheduler warp a 48-register budget, CLC lost 26% (1,360.9 vs 1,841).
 
@@ -173,7 +170,6 @@ Two more two-CTA measurements: at a later configuration, CLC and static tied (1,
 The causes are hypotheses:
 
 - **Long sequences, causal masks, and variable lengths.** CTAs finish at different times, and CLC fills the tail that a static order leaves idle.
-- **L2-aware order.** CLC hands out tiles in an order the kernel does not control, breaking the grouping.
 - **Two-CTA.** Each slot's handshake spans both CTAs and twice the warps, and it costs more than the tail it removes.
 - **Non-persistent.** With equal items there is nothing to steal, and the hand-offs between items serialize the pipeline's drain and refill.
 
