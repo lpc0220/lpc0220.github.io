@@ -72,7 +72,15 @@ D keeps one value per 32-bit column, even for 16-bit outputs. Converting an FP32
 
 ## Evidence
 
-- A in TMEM runs at the same atom rate as A in SMEM for dense normal forms and removes the one-CTA sparse penalty, for example 160.1 to 128.1 cycles per M128 `.sp` atom ([item 144][guide]).
+Measured GB200 cycles per one-CTA atom ([item 144][guide]):
+
+| Atom | A in SMEM | A in TMEM |
+|---|---|---|
+| Dense, M128 × N256 × K16 | 128.2 | 128.1 |
+| Sparse (`.sp`), M128 × N256 × K32 | 160.1 | 128.1 |
+
+- A in TMEM does not slow the dense atom.
+- The sparse atom covers twice the K of the dense atom and should take the same 128 cycles. With A in TMEM it does; with A in SMEM it takes 160.1 cycles, 25% longer.
 - A `.ws` probe that writes two different A halves to TMEM with `tcgen05.st` verifies both products, with maximum error 1.3e-6.
 
 ## Things to remember
