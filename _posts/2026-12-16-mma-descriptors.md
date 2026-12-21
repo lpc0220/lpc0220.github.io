@@ -16,7 +16,7 @@ An MMA operand that TMA loads from GMEM into SMEM has its layout written down th
 | Descriptor | Size | Built | Describes |
 | --- | --- | --- | --- |
 | Tensor map | 128 B, opaque | On the host, `cuTensorMapEncodeTiled` | The GMEM tensor and the box TMA copies into SMEM |
-| SMEM descriptor | 64 bits | On the device, per operand and K step | Where the SMEM tile starts and how its atoms are strided |
+| SMEM descriptor | 64 bits | On the device: built per operand and SMEM stage; the start address advances per K step | Where the SMEM tile starts and how its atoms are strided |
 | Instruction descriptor | 32 bits | On the device, per MMA shape | Data types, M, N, and each operand's major-ness |
 
 ## K-major and MN-major
@@ -75,13 +75,13 @@ The MMA reads each SMEM operand through a 64-bit descriptor (PTX Table 51):
 | 49–51 | Base offset: 0 when the tile starts on the swizzle's 1024-byte repeat |
 | 61–63 | Swizzle: 2 = 128-byte, 4 = 64-byte, 6 = 32-byte, 0 = none |
 
-LBO and SBO mean different things for the two major-nesses. With the 128-byte swizzle and BF16 atoms of K = 16:
+LBO and SBO mean different things for the two major-nesses. With the 128-byte swizzle and BF16, where each MMA instruction covers one K step of 16:
 
 | Field | K-major | MN-major |
 | --- | --- | --- |
 | SBO | 1024 B: the next 8 rows of M or N | 1024 B: the next 8 K lines |
 | LBO | Unused, encoded as 16 B | Bytes to the next 64-element chunk of M or N |
-| K step per atom | +32 B along the line | +16 lines, 2048 B |
+| Start address per K step | +32 B along the line | +16 lines, 2048 B |
 
 ```cpp
 uint64_t smem_desc(uint32_t addr, uint32_t lbo, uint32_t sbo) {
@@ -120,7 +120,7 @@ The transpose bits are the only place the MMA learns an operand's major-ness; th
 
 ## One BF16 tile, all three descriptions
 
-A 128 × 128 × 64 BF16 tile with A stored M × K and B stored K × N, `cta_group::1`:
+A 128 × 128 × 64 BF16 tile, four K steps of 16, with A stored M × K and B stored K × N, `cta_group::1`:
 
 | | A | B |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ A 128 × 128 × 64 BF16 tile with A stored M × K and B stored K × N, `cta_grou
 | Tensor map dimensions and box | {K, M}, box {64, 128} | {N, K}, box {64, 64}, two boxes |
 | SMEM tile | 128 lines × 128 B = 16 KiB | 2 chunks × 64 lines × 128 B = 16 KiB |
 | SMEM descriptor | LBO 16, SBO 1024 | LBO 8192, SBO 1024 |
-| K step per atom | +32 B | +2048 B |
+| Start address per K step | +32 B | +2048 B |
 | Instruction descriptor | Transpose A = 0 | Transpose B = 1 |
 
 For B, LBO 8192 is the size of one 64-wide N chunk, 64 K lines of 128 bytes, so the N = 128 product reaches the second chunk.
