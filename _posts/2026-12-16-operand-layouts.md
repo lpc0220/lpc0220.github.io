@@ -73,13 +73,13 @@ Attention's backward pass shows both cases. With S^T = K·Q^T in TMEM, KV positi
 A in TMEM has no descriptor and no swizzle:
 
 - **Rows on lanes,** following the MMA's data-path layout: row m on lane m for layout D; for `.ws` layout E, lane i + 64h holds row i of half h ([item 6][ws]).
-- **K packed into 32-bit columns:** two BF16, four FP8, or one TF32 value per column. Every dense atom reads 8 columns, and the next atom starts 8 columns later.
+- **K packed into 32-bit columns:** two BF16, four FP8, or one TF32 value per column. Every dense MMA atom reads 8 columns, and the next one starts 8 columns later.
 
 D keeps one value per 32-bit column, even for 16-bit outputs. Converting an FP32 tile of D into a BF16 A operand therefore halves its columns, so the BF16 pairs can overwrite the first half of the FP32 columns just read, with no extra TMEM.
 
 ## Evidence
 
-Measured GB200 cycles per one-CTA atom ([item 144][guide]):
+Measured GB200 cycles per one-CTA MMA atom ([item 144][guide]):
 
 | Atom | A in SMEM | A in TMEM |
 |---|---|---|

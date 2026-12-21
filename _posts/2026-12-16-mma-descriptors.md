@@ -16,7 +16,7 @@ An MMA operand that TMA loads from GMEM into SMEM has its layout written down th
 | Descriptor | Size | Built | Describes |
 | --- | --- | --- | --- |
 | Tensor map | 128 B, opaque | On the host, `cuTensorMapEncodeTiled` | The GMEM tensor and the box TMA copies into SMEM |
-| SMEM descriptor | 64 bits | On the device: built per operand and SMEM stage; the start address advances per K step | Where the SMEM tile starts and how its atoms are strided |
+| SMEM descriptor | 64 bits | On the device: built per operand and SMEM stage; the start address advances per K step | Where the SMEM tile starts and how its SMEM atoms are strided |
 | Instruction descriptor | 32 bits | On the device, per MMA shape | Data types, M, N, and each operand's major-ness |
 
 ## K-major and MN-major
@@ -136,7 +136,7 @@ For B, LBO 8192 is the size of one 64-wide N chunk, 64 K lines of 128 bytes, so 
 ## Evidence
 
 - An MMA microbenchmark that builds K-major, 128-byte-swizzled tiles on the host matches host math for two-CTA BF16 products, with maximum error 1.4e-6.
-- An attention backward kernel that reads one Q tile both K-major and N-major passes its reference check. Whether MN-major reads change the atom rate has not been measured.
+- An attention backward kernel that reads one Q tile both K-major and N-major passes its reference check. Whether MN-major reads change the MMA atom rate has not been measured.
 
 ## Things to remember
 

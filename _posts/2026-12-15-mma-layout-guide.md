@@ -27,7 +27,7 @@ Blackwell's `tcgen05.mma` has seven data-path layouts, A–G. They determine how
 
 CTA group 2 spans two SMs; group 1 runs within one CTA on one SM. Sparse means the instruction's structured-sparse A with metadata, such as 2:4 for BF16; a block-sparse attention mask does not qualify.
 
-The data type sets K: a dense atom spans 32 bytes of each A row, and sparsity doubles the logical K.
+An MMA atom is the M × N × K shape of one MMA instruction. The data type sets K: a dense atom spans 32 bytes of each A row, and sparsity doubles the logical K.
 
 | `.kind` | A/B elements | Dense K | Sparse K | Layouts |
 | --- | --- | ---: | ---: | --- |
