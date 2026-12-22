@@ -3,7 +3,7 @@ layout: post
 title: "Make a Kernel Persistent Only When Cross-Tile Overlap Repays It"
 author: "Pengcheng Li"
 date: "2026-12-21"
-description: "What a persistent tile loop buys over one CTA per tile, what it costs, and measured cases where it gained 3.4%, changed nothing, and lost up to 8.9%."
+description: "What a persistent tile loop buys over one CTA per tile, what it costs, and measured cases where it gained 3.4% and lost up to 8.9%."
 series: "Effective GPU Kernel Programming · Item 148"
 ---
 
@@ -48,13 +48,6 @@ While a tile's epilogue drains the accumulator from TMEM, converts it, and store
 
 Throughput rose only when each role got its own loop. All values come from one record; later sessions measured the last form at 1,637–1,666 TFLOPS.
 
-**Setup, grouped GEMM.** BF16 mixture-of-experts grouped GEMM on GB200, compiler not recorded: 128 experts, each with its own number of token rows, 112,368 or 245,760 tokens in total, FC1 and FC2 layers. The work is split into two kernels:
-
-1. The first kernel computes every expert's rows in full 256-row tiles.
-2. The second computes the leftover rows, fewer than 256 per expert, in 128-row tiles. In the smaller FC1 case it launched about 1,680 CTAs, one per tile, in 11 waves.
-
-Each CTA of the second kernel was estimated to spend 5–10 µs on setup (TMEM allocation, barrier initialization) against about 1 µs of MMA work. To save that setup, the second kernel was made persistent: 152 CTAs, one per SM, each taking tiles from an atomic counter. The combined throughput of both kernels changed by −1.0% to +0.8% across the four cases, within noise. Per-CTA setup was not what made the second kernel slow.
-
 **Cost, block-sparse attention backward.** BF16 on GB200, CUDA 13.0: one sequence, 8 heads, head dimension 128, 128-token blocks, each query block attending to a random quarter of the key blocks. A work item is one key block of one head with the query blocks that selected it, so items cost about the same. Four-way interleaved runs, mean of two passes.
 
 | Tokens | Non-persistent (TFLOPS) | Static persistent (TFLOPS) | CLC persistent (TFLOPS) |
@@ -71,7 +64,6 @@ The persistent builds also compile larger: 2,720 (static) and 3,024 (CLC) SASS i
 
 - **Go persistent for the overlap,** when the epilogue is a large share of a tile's time and the kernel will get a double-buffered accumulator, an independent loop per role, and continuous pipeline phases.
 - **Stay non-persistent when items cost the same and registers are tight:** the hardware balances and preempts, and no state crosses tiles.
-- **Measure before going persistent to save setup.** The estimated 5–10 µs per CTA did not show up in the tail kernel.
 - **Once persistent, choose the scheduler** for uneven tiles ([item 40][clc]).
 
 ## Things to remember
