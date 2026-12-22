@@ -76,7 +76,7 @@ Five runs each, with the throttle in place. By the method, two accumulator buffe
 
 Adding the throttle to the same kernel at depth 4 raised causal attention from 220 to 229 TFLOPS (+4%) and full attention from 382 to 407 (+6.5%).
 
-**Depth mismatch.** On GB300, a refactor of the same kernel passed the depth to the wrong template parameter: the scheduler ran a 2-slot ring while the other 15 warps ran 4 slots. Every CTA that needed a third tile hung. The readers waited for slot 2, which the scheduler never filled, and the scheduler waited for the readers to release slot 0 a second time. Passing the argument correctly fixed it.
+**Depth mismatch.** The scheduler and the readers must use the same depth. On GB300, a refactor of the same kernel passed the depth to the wrong template parameter, so the scheduler warp used 2 slots and the other 15 warps used 4. With 2 slots, the scheduler wrote the third tile index into slot 0; with 4 slots, the readers looked for it in slot 2. The readers waited on slot 2 forever, and the scheduler, after refilling slots 0 and 1, waited for the readers to release slot 0 again. Every CTA that needed a third index from the ring hung. Passing the depth to the right parameter fixed it.
 
 ## When to use it
 
