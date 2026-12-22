@@ -3,7 +3,7 @@ layout: post
 title: "Order Attention Tiles So the Running CTAs Share K and V in L2"
 author: "Pengcheng Li"
 date: "2026-12-21"
-description: "Why only L2 can reuse K and V across the query tiles of attention, why to go head by head, and how head sections compare for causal masks."
+description: "Why only L2 can reuse K and V across the query tiles of attention, why to go head by head, and why causal masks need head sections to balance the load."
 series: "Effective GPU Kernel Programming · Item 122"
 ---
 
@@ -34,12 +34,12 @@ int kv_head  = rest / q_tiles;
 int q_tile   = rest % q_tiles;        // changes fastest: neighbors share K and V
 ```
 
-## Causal mask: heaviest tiles first
+## Causal mask: balance the load across heads
 
-Causal Q tiles differ in cost: the last Q tile of a sequence reads all of its K and V, and the first reads one K tile. A persistent kernel takes the heaviest tiles first, so the light ones fill the end. There are two ways to do it:
+Causal Q tiles differ in cost. With 256-row Q tiles and 128-row K tiles at 4,608 tokens, a head has 18 Q tiles, and Q tile q reads 2(q + 1) K tiles: from 2 to 36. A persistent kernel takes the heaviest tiles first, so the light ones fill the end. There are two ways to do it:
 
-- **Head by head, heaviest first:** each head's Q tiles from heaviest to lightest, then the next head. Each head's K and V are reused by its own Q tiles, as with a full mask.
-- **Head sections, tile by tile:** group the (sequence, KV head) pairs into sections whose K and V fit in an L2 budget. Within a section, take the heaviest Q tile of every head, then the next heaviest of every head, and so on. Heaviest first then spans all heads of the section, and the section's K and V stay in L2 from one round to the next.
+- **Head by head, heaviest first:** each head's Q tiles from heaviest to lightest, then the next head.
+- **Head sections, tile by tile:** group the (sequence, KV head) pairs into sections whose K and V fit in an L2 budget. Within a section, take the heaviest Q tile of every head, then the next heaviest of every head, and so on.
 
 ```cpp
 // heads = sequences x KV heads; per_section = the largest power of 2 with
@@ -52,11 +52,16 @@ int q_tile  = q_tiles - 1 - rest / per_section;             // heaviest first
 
 A budget of 100 MB, on GB200's L2 of about 126 MB, leaves room for Q, O, and other traffic.
 
-Both orders read each head's K and V from DRAM about once in principle. On the one shape measured, the sections were faster and read less DRAM; why head by head read more is not understood.
+Both orders reuse each head's K and V from L2. They differ in load balance: head by head is heaviest first only within a head, so the whole order repeats 36, 34, …, 2 K tiles once per head.
 
-## Keep a section order static
+- **Static order:** CTA c takes items c, c + 152, c + 304, … on GB200's 152 SMs. Since 152 = 8 × 18 + 8, each step moves the Q tile index by 8 modulo 18, so a CTA only ever gets even or only odd Q tiles. Half the CTAs average 20 K tiles per item and the other half 18, and the first half sets the finish time.
+- **Dynamic order:** the last 152 items to start span the last eight or nine heads, and each of those heads begins with a 36-K-tile item. The CTAs that take them finish late while the others sit idle.
 
-A dynamic scheduler, such as cluster launch control ([item 40][clc]), hands each free CTA the next item it can claim, and the order in which CTAs free up scrambles the sections. With sections, a static order beat it; without them, the dynamic scheduler won.
+Sections are heaviest first across all 32 heads of a section, so the last items of the last section are its lightest. The L2 budget only caps the section size: a section that outgrew L2 would lose the reuse.
+
+## Static or dynamic
+
+A dynamic scheduler, such as cluster launch control ([item 40][clc]), balances the load by itself, so it rescued head by head. With sections, the static order beat it by about 1%.
 
 ## Evidence
 
@@ -79,18 +84,26 @@ The order mattered only once K and V outgrew L2.
 | Head by head, heaviest first | 1,468 | 1,487–1,499 |
 | Sections of 100 MB, tile by tile | 1,542–1,545 | 1,526–1,527 |
 
-From head by head under cluster launch control to static sections, DRAM reads fell from 1.52 to 1.32 GB, and the L2 hit rate rose from 58.5% to 62.4%. Sections of 50 MB measured 1,505 under cluster launch control.
+Counting K tiles per CTA, with each item costing its K tiles, gives the load of the busiest CTA against the average of 576:
+
+| Order | Static | Dynamic |
+| --- | --- | --- |
+| Head by head, heaviest first | 644 | 598 |
+| Sections of 100 MB, tile by tile | 610 | 578 |
+| Predicted gain of sections | +5.6% | +3.5% |
+| Measured gain of sections | +5.2% | +1.8% to +2.6% |
+
+The count predicts the static gain, and the measured dynamic gain is somewhat smaller. It compares orders under one scheduler; it leaves out per-item costs, so it does not compare static with dynamic.
 
 ## When to use it
 
-- **When the K and V of all heads exceed L2.** Below that, the order changed nothing measurable.
-- **Full mask: go head by head.**
-- **Causal mask: start head by head, and measure head sections against it;** they were 2.6% to 5.2% faster on one shape.
-- **Keep a section order static,** and measure: in causal attention with one KV head per query head, an earlier kernel lost about 6% going head by head.
+- **Full mask: go head by head** once the K and V of all heads exceed L2. Below that, the order changed nothing measurable.
+- **Causal mask: use head sections that fit in L2.** Head by head leaves heavy tiles at the end; in causal attention with one KV head per query head, an earlier kernel also lost about 6% going head by head.
+- **Measure static against dynamic scheduling** for each order.
 
 ## Things to remember
 
 - **Going head by head, each head's Q tiles reuse its K and V from L2;** it gained 2.6% once K and V outgrew L2.
-- **For causal attention, head sections beat head by head by 2.6% to 5.2% on one shape,** for reasons not yet understood.
+- **For causal attention, order heaviest first across many heads, not within each head.** Sections gained 5.2% over head by head, which the K-tile count per CTA predicts.
 
 [clc]: https://lpc0220.github.io/blog/cluster-launch-control/
