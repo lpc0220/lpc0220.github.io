@@ -32,7 +32,9 @@ Launch the full problem grid, as a non-persistent kernel would. The hardware sta
 3. **Decodes the response:** `query_cancel.is_canceled` reports whether a cluster was canceled, and `get_first_ctaid` gives the `ctaid` of its first CTA. No other request in the grid receives the same `ctaid`. The CTA processes that cluster's tile as if it had been launched for it.
 4. **Stops after a failure:** a request fails when no cluster is queued, or when the hardware declines, for example to schedule a higher-priority kernel. Issuing another `try_cancel` after observing a failure is undefined.
 
-CLC is work stealing from the launch queue: a CTA that finishes early takes more tiles, and one held up by an expensive tile takes fewer. Clusters that are never canceled launch normally.
+The kernel is still persistent, even though it launches the full grid. The clusters that start first keep running and cancel the queued ones one by one, taking over their tiles, so normally no queued cluster ever starts: the first wave does all the work, each CTA looping over many tiles. The hardware, not the host, decides how many CTAs run at once, so the grid needs no sizing to the SM count.
+
+CLC is work stealing from the launch queue: a CTA that finishes early takes more tiles, and one held up by an expensive tile takes fewer. A cluster that is never canceled, for example because the hardware declined a request to run a higher-priority kernel, launches normally later and starts with its own tile.
 
 In a warp-specialized kernel, one lane of a scheduler warp issues the requests, and every warp that needs the tile index reads the response. A ring of response slots, each with a full and an empty mbarrier, lets the next tile's request complete while the current tile computes:
 
