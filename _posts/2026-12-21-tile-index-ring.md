@@ -76,8 +76,6 @@ Five runs each, with the throttle in place. By the method, two accumulator buffe
 
 Adding the throttle to the same kernel at depth 4 raised causal attention from 220 to 229 TFLOPS (+4%) and full attention from 382 to 407 (+6.5%).
 
-**Depth mismatch.** The scheduler and the readers must use the same depth. On GB300, a refactor of the same kernel passed the depth to the wrong template parameter, so the scheduler warp used 2 slots and the other 15 warps used 4. With 2 slots, the scheduler wrote the third tile index into slot 0; with 4 slots, the readers looked for it in slot 2. The readers waited on slot 2 forever, and the scheduler, after refilling slots 0 and 1, waited for the readers to release slot 0 again. Every CTA that needed a third index from the ring hung. Passing the depth to the right parameter fixed it.
-
 ## When to use it
 
 - **Use a ring of at least two slots** in any persistent kernel with a scheduler warp; one slot serializes the claim behind the slowest reader.
@@ -87,7 +85,7 @@ Adding the throttle to the same kernel at depth 4 raised causal attention from 2
 ## Things to remember
 
 - **A ring deep enough for its readers lets the load warp start the next tile at once:** depth 4 beat depth 2 by 9% on short variable-length attention.
-- **Pace the requests, and define the depth once:** a scheduler at depth 2 with readers at depth 4 deadlocked.
+- **Pace the requests:** the throttle added 4% to 6.5% at depth 4.
 
 [persistent]: https://lpc0220.github.io/blog/persistent-kernels/
 [clc]: https://lpc0220.github.io/blog/cluster-launch-control/
