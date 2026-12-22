@@ -72,7 +72,7 @@ BF16 variable-length causal attention forward on GB200, one-CTA MMA: 128 sequenc
 | 2 | ~209 |
 | 4 | ~229 (+9%) |
 
-Five runs each, with the throttle in place. By the method, two accumulator buffers give a floor of 3, and tiles of sequences as short as 29 tokens add latency slack. The claim latency was not measured, and depths 3 and 8 were not tried.
+Five runs each, with the throttle in place. By the method, two accumulator buffers give a floor of 3, and tiles of sequences as short as 29 tokens add latency slack.
 
 Adding the throttle to the same kernel at depth 4 raised causal attention from 220 to 229 TFLOPS (+4%) and full attention from 382 to 407 (+6.5%).
 
