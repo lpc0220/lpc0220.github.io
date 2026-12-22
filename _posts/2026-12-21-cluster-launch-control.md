@@ -11,7 +11,7 @@ series: "Effective GPU Kernel Programming · Item 40"
 
 ## Three ways to hand out tiles
 
-A persistent kernel keeps each CTA resident and loops over output tiles. It pays its setup (barrier initialization, TMEM allocation, prologue) once per CTA instead of once per tile, and the next tile's loads can overlap the current tile's epilogue. Each CTA needs a rule for picking its next tile, and there are three:
+A persistent kernel keeps each CTA resident and loops over output tiles. It pays its setup (barrier initialization, TMEM allocation, prologue) once per CTA instead of once per tile, and the next tile's loads can overlap the current tile's epilogue; [item 148][persistent] weighs this against one CTA per tile. Each CTA needs a rule for picking its next tile, and there are three:
 
 | | Static order | Atomic tile counter | Cluster launch control (CLC) |
 | --- | --- | --- | --- |
@@ -188,3 +188,4 @@ The causes are hypotheses:
 - **Launch the full grid, take the first tile from `blockIdx`, then steal with `try_cancel` until the first failure.** Free a response slot only after every lane's read has completed: proxy fence, `__syncwarp()`, then one arrive. In a two-CTA cluster, the leader's one multicast request feeds both CTAs.
 
 [two-cta]: https://lpc0220.github.io/blog/two-cta-mma/
+[persistent]: https://lpc0220.github.io/blog/persistent-kernels/
