@@ -56,7 +56,7 @@ Why only the last form gains:
 
 The ladder measures the gain; that the epilogue overlap causes it is an inference from the kernel's structure, not a measured timeline.
 
-**Cost, block-sparse attention backward.** BF16 on GB200, CUDA 13.0: one sequence, 8 heads, head dimension 128, 128-token blocks, each query block attending to a random quarter of the key blocks. A work item is one key block of one head with the query blocks that selected it, so items cost about the same. Four-way interleaved runs, mean of two passes.
+**Cost, block-sparse attention backward.** BF16 on GB200: one sequence, 8 heads, head dimension 128, 128-token blocks, each query block attending to a random quarter of the key blocks. A work item is one key block of one head with the query blocks that selected it, so items cost about the same. Four-way interleaved runs, mean of two passes.
 
 | Tokens | Non-persistent (TFLOPS) | Static persistent (TFLOPS) | CLC persistent (TFLOPS) |
 | --- | --- | --- | --- |

@@ -72,7 +72,7 @@ The walk has one cost: each add needs the result of the add before it, so the ad
 
 ## Evidence
 
-BF16 attention forward on GB200, CUDA 13.0, one-CTA MMA ([item 2][one-cta]) with an issue-bound MMA warp: head dimension 128, 8 sequences of 4,608 tokens, 32 query heads, 4 KV heads, full mask. The baseline added to the low half in plain C++; only the walk changed.
+BF16 attention forward on GB200, one-CTA MMA ([item 2][one-cta]) with an issue-bound MMA warp: head dimension 128, 8 sequences of 4,608 tokens, 32 query heads, 4 KV heads, full mask. The baseline added to the low half in plain C++; only the walk changed.
 
 | Descriptor advance | TFLOPS | Instructions between MMAs | `UMOV`s rebuilding a high word |
 | --- | --- | --- | --- |

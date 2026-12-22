@@ -126,7 +126,7 @@ Three rules keep the pair from hanging:
 
 ## Evidence
 
-**Static vs CLC, variable-length attention.** BF16 causal attention forward on B200, CUDA 13, one-CTA MMA: 128 sequences of 29 to 291 tokens, 32 query heads, 4 KV heads, head dimension 128. Only the scheduler changed; best of three runs.
+**Static vs CLC, variable-length attention.** BF16 causal attention forward on B200, one-CTA MMA: 128 sequences of 29 to 291 tokens, 32 query heads, 4 KV heads, head dimension 128. Only the scheduler changed; best of three runs.
 
 | Scheduler | TFLOPS |
 | --- | --- |
@@ -155,7 +155,7 @@ This is not a scheduler-only A/B. The CLC version also gave each warp its own ti
 
 Throughput did not change measurably. The gain is in the code: five steps between tiles became one instruction, and the counter reset and the cross-CTA spin-wait disappeared.
 
-**Static vs CLC, attention forward.** BF16 on GB200, CUDA 13.0: 8 sequences of 4,608 tokens, 32 query heads, 32 KV heads, head dimension 128. Each row changes only the scheduler; the rows come from different stages of one kernel's development, so compare within a row.
+**Static vs CLC, attention forward.** BF16 on GB200: 8 sequences of 4,608 tokens, 32 query heads, 32 KV heads, head dimension 128. Each row changes only the scheduler; the rows come from different stages of one kernel's development, so compare within a row.
 
 | MMA | Mask and tile order | Static (TFLOPS) | CLC (TFLOPS) | CLC change |
 | --- | --- | --- | --- | --- |
