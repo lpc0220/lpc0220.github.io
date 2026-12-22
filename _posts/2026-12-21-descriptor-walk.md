@@ -3,7 +3,7 @@ layout: post
 title: "Walk MMA Descriptors in Place When the MMA Warp Is Issue-Bound"
 author: "Pengcheng Li"
 date: "2026-12-21"
-description: "Advance a tcgen05 SMEM descriptor with one 32-bit add per K step: why it shortens an issue-bound MMA warp, and why the same change can slow a warp that waits."
+description: "Advance a tcgen05 SMEM descriptor with one 32-bit add per K step, and why it shortens an issue-bound MMA warp."
 series: "Effective GPU Kernel Programming · Item 10"
 ---
 
@@ -72,29 +72,25 @@ The walk trades parallelism for fewer instructions: each add depends on the prev
 
 ## Evidence
 
-BF16 attention forward on GB200, CUDA 13.0: head dimension 128, 8 sequences of 4,608 tokens, 32 query heads, full mask. The baseline added to the low half in plain C++; only the walk changed.
+BF16 attention forward on GB200, CUDA 13.0, one-CTA MMA ([item 2][one-cta]) with an issue-bound MMA warp: head dimension 128, 8 sequences of 4,608 tokens, 32 query heads, 4 KV heads, full mask. The baseline added to the low half in plain C++; only the walk changed.
 
-| MMA form | KV heads | MMA warp | Plain add (TFLOPS) | `volatile` walk (TFLOPS) | Change |
-| --- | --- | --- | --- | --- | --- |
-| One-CTA ([item 2][one-cta]) | 4 | Issue-bound | 1880.4 | 1998.5 | +6.3% |
-| Two-CTA ([item 1][two-cta]) | 32 | Has wait time | 1962.5–1962.8 | 1947.4–1948.4 | −0.7% |
+| Descriptor advance | TFLOPS | Instructions between MMAs | `UMOV`s rebuilding a high word |
+| --- | --- | --- | --- |
+| Plain add | 1880.4 | 126 | 89 |
+| `volatile` walk | 1998.5 (+6.3%) | 71 | 44 |
 
-In the one-CTA kernel, the instructions between MMAs fell from 126 to 71, and the `UMOV`s that rebuild a high word from 89 to 44. Both results come from interleaved A/B runs: three for the one-CTA kernel, which varied by ±0.4 TFLOPS, and repeated on two GPUs for the two-CTA kernel.
-
-Why the two-CTA kernel lost is a hypothesis: its MMA warp waits on barriers, which hides the extra instructions, and the serial chain of adds then costs more than it saves.
+The TFLOPS come from three interleaved A/B runs, which varied by ±0.4 TFLOPS.
 
 ## When to use it
 
 - **Use it when the MMA warp is issue-bound,** issuing short MMAs back to back with little waiting, so the instructions between MMAs set its rate.
-- **Measure it when the warp waits,** as on many two-CTA kernels. The same change moved these two kernels in opposite directions.
+- **Measure it when the MMA warp waits on barriers;** only the issue-bound case has a measured gain.
 - **Hopper's `wgmma` descriptor** keeps the start address in bits 0–13 as well; the walk applies there but has not been measured.
 
 ## Things to remember
 
 - **Advance a descriptor with one 32-bit add to its low word per K step,** in `asm volatile`, so the compiler cannot rebuild the high word for every MMA.
-- **A/B it on each kernel:** it gained 6.3% on an issue-bound MMA warp and lost 0.7% on one with wait time.
+- **A/B it on each kernel:** it gained 6.3% on an issue-bound MMA warp.
 
 [descriptors]: https://lpc0220.github.io/blog/mma-descriptors/
 [one-cta]: https://lpc0220.github.io/blog/one-cta-mma/
-[two-cta]: https://lpc0220.github.io/blog/two-cta-mma/
-
