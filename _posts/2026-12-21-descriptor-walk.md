@@ -68,7 +68,7 @@ schematic SASS, per K step:
 
 `volatile` keeps that form. nvcc treats a non-`volatile` `asm` statement as a pure function of its inputs, so it may merge identical statements and turn the chain back into independent values. In one attention kernel, the PTX kept 480 walk steps with `volatile` and 192 without.
 
-The walk trades parallelism for fewer instructions: each add depends on the previous one, while base-plus-offset descriptors are independent of each other.
+The walk has one cost: each add needs the result of the add before it, so the adds run strictly in order. Base-plus-offset descriptors depend only on the base, so the compiler can compute them in any order, or all at once ahead of the MMAs.
 
 ## Evidence
 
