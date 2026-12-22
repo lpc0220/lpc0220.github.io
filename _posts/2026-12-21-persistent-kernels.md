@@ -46,7 +46,15 @@ While a tile's epilogue drains the accumulator from TMEM, converts it, and store
 | Persistent, one loop shared by all warps; five variants adding per-warp barriers and a second accumulator | 1,546–1,569 | −1.3% to +0.2% |
 | Persistent, an independent loop per role, two accumulators | 1,620 | +3.4% |
 
-Throughput rose only when each role got its own loop. All values come from one record; later sessions measured the last form at 1,637–1,666 TFLOPS.
+Persistence beat the non-persistent launch only in its last form. All values come from one record; later sessions measured that form at 1,637–1,666 TFLOPS.
+
+Why only the last form gains:
+
+- **Non-persistent.** Each SM runs four tiles one after another, and each goes through setup, mainloop, epilogue, and exit. The tensor cores idle through every epilogue and the start of the next CTA.
+- **Persistent, one shared loop.** The launches are gone, but every warp waits at the top of the loop until all warps have finished the previous tile. The MMA warp therefore cannot start the next tile until the epilogue has drained this one, so the tensor cores still idle through every epilogue. A second accumulator does not help while the MMA warp has to wait anyway.
+- **Persistent, an independent loop per role.** The MMA warp computes the next tile into the second accumulator while the epilogue warps drain this tile from the first. The tensor cores idle only before the first tile and after the last.
+
+The ladder measures the gain; that the epilogue overlap causes it is an inference from the kernel's structure, not a measured timeline.
 
 **Cost, block-sparse attention backward.** BF16 on GB200, CUDA 13.0: one sequence, 8 heads, head dimension 128, 128-token blocks, each query block attending to a random quarter of the key blocks. A work item is one key block of one head with the query blocks that selected it, so items cost about the same. Four-way interleaved runs, mean of two passes.
 
