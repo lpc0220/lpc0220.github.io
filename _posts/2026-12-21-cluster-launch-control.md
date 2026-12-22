@@ -146,7 +146,7 @@ Sequence lengths and the causal mask make tile costs uneven. The explanation rec
 
 This is not a scheduler-only A/B. The CLC version also gave each warp its own tile loop in place of a shared outer loop. Each number comes from one cold run, and the unchanged first-phase kernel varied by 5–15% between the same runs. The explanation recorded with the measurement, a hypothesis: the work is small and latency-bound, and CLC removes the GMEM round trip from each tile claim.
 
-**Atomic counter vs CLC, dense GEMM.** FP16 on GB200, CUDA 12.9: M = 4,864, N = 4,096, K = 7,168; 256 × 256 tiles on two-CTA clusters, 304 tiles. Both schedulers prefetch through a two-slot response ring.
+**Atomic counter vs CLC, dense GEMM.** FP16 on GB200: M = 4,864, N = 4,096, K = 7,168; 256 × 256 tiles on two-CTA clusters, 304 tiles. Both schedulers prefetch through a two-slot response ring.
 
 | Scheduler | TFLOPS |
 | --- | --- |

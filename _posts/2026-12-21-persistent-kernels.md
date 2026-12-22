@@ -38,7 +38,7 @@ While a tile's epilogue drains the accumulator from TMEM, converts it, and store
 
 ## Evidence
 
-**Overlap, dense GEMM.** FP16 GEMM on GB200, CUDA 12.9: M = 4,864, N = 4,096, K = 7,168. A two-CTA cluster computes each 256 × 256 output tile, so the 152 SMs hold 76 clusters at a time, and the problem has 304 tiles. The non-persistent launch therefore runs in exactly four full waves, with no partly idle last wave to penalize it. The persistent forms launch only the 76 clusters that fit, and each takes its next tile from an atomic counter.
+**Overlap, dense GEMM.** FP16 GEMM on GB200: M = 4,864, N = 4,096, K = 7,168. A two-CTA cluster computes each 256 × 256 output tile, so the 152 SMs hold 76 clusters at a time, and the problem has 304 tiles. The non-persistent launch therefore runs in exactly four full waves, with no partly idle last wave to penalize it. The persistent forms launch only the 76 clusters that fit, and each takes its next tile from an atomic counter.
 
 | Form | TFLOPS | vs non-persistent |
 | --- | --- | --- |
