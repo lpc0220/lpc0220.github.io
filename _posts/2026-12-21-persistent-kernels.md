@@ -27,7 +27,7 @@ A non-persistent kernel launches one CTA, or one cluster, per output tile. Each 
 While a tile's epilogue drains the accumulator from TMEM, converts it, and stores it, the tensor cores idle unless the next tile's MMAs are already running. A persistent CTA can supply those MMAs, but only when three conditions hold:
 
 1. **The accumulator is double-buffered in TMEM,** so the MMAs of the next tile write one buffer while the epilogue reads the current tile from the other.
-2. **Each role runs its own loop.** The load, MMA, epilogue, and scheduler warps each iterate over tiles at their own pace, synchronized per buffer by mbarriers. A loop shared by all warps puts every warp on the same tile at its top, so the MMA warp cannot start the next tile while the epilogue is still on this one.
+2. **Each role runs its own loop.** The load, MMA, epilogue, and scheduler warps each iterate over tiles at their own pace, synchronized per buffer by mbarriers, so the MMA warp can start the next tile while the epilogue is still on this one.
 3. **Pipeline phases continue across tiles,** so the next tile's loads take the next free SMEM stage instead of restarting at stage 0.
 
 ## What persistence costs
@@ -38,23 +38,21 @@ While a tile's epilogue drains the accumulator from TMEM, converts it, and store
 
 ## Evidence
 
-**Overlap, dense GEMM.** FP16 GEMM on GB200: M = 4,864, N = 4,096, K = 7,168. A two-CTA cluster computes each 256 × 256 output tile, so the 152 SMs hold 76 clusters at a time, and the problem has 304 tiles. The non-persistent launch therefore runs in exactly four full waves, with no partly idle last wave to penalize it. The persistent forms launch only the 76 clusters that fit, and each takes its next tile from an atomic counter.
+**Overlap, dense GEMM.** FP16 GEMM on GB200: M = 4,864, N = 4,096, K = 7,168. A two-CTA cluster computes each 256 × 256 output tile, so the 152 SMs hold 76 clusters at a time, and the problem has 304 tiles. The non-persistent launch therefore runs in exactly four full waves, with no partly idle last wave to penalize it. The persistent form launches only the 76 clusters that fit; each takes its next tile from an atomic counter, with two accumulators and an independent loop per role.
 
 | Form | TFLOPS | vs non-persistent |
 | --- | --- | --- |
 | Non-persistent: one cluster per tile | 1,566 | — |
-| Persistent, one loop shared by all warps; five variants adding per-warp barriers and a second accumulator | 1,546–1,569 | −1.3% to +0.2% |
-| Persistent, an independent loop per role, two accumulators | 1,620 | +3.4% |
+| Persistent | 1,620 | +3.4% |
 
-Persistence beat the non-persistent launch only in its last form. All values come from one record; later sessions measured that form at 1,637–1,666 TFLOPS.
+Both values come from one record; later sessions measured the persistent form at 1,637–1,666 TFLOPS.
 
-Why only the last form gains:
+Why persistence gains here:
 
 - **Non-persistent.** Each SM runs four tiles one after another, and each goes through setup, mainloop, epilogue, and exit. The tensor cores idle through every epilogue and the start of the next CTA.
-- **Persistent, one shared loop.** The launches are gone, but every warp waits at the top of the loop until all warps have finished the previous tile. The MMA warp therefore cannot start the next tile until the epilogue has drained this one, so the tensor cores still idle through every epilogue. A second accumulator does not help while the MMA warp has to wait anyway.
-- **Persistent, an independent loop per role.** The MMA warp computes the next tile into the second accumulator while the epilogue warps drain this tile from the first. The tensor cores idle only before the first tile and after the last.
+- **Persistent.** The MMA warp computes the next tile into the second accumulator while the epilogue warps drain this tile from the first. The tensor cores idle only before the first tile and after the last.
 
-The ladder measures the gain; that the epilogue overlap causes it is an inference from the kernel's structure, not a measured timeline.
+The measurement gives the gain; that the epilogue overlap causes it is an inference from the kernel's structure, not a measured timeline.
 
 **Cost, block-sparse attention backward.** BF16 on GB200: one sequence, 8 heads, head dimension 128, 128-token blocks, each query block attending to a random quarter of the key blocks. A work item is one key block of one head with the query blocks that selected it, so items cost about the same. Four-way interleaved runs, mean of two passes.
 
@@ -76,7 +74,7 @@ The persistent builds also compile larger: 2,720 (static) and 3,024 (CLC) SASS i
 
 ## Things to remember
 
-- **Persistence pays through cross-tile overlap, not through the loop:** a dense GEMM gained 3.4% only when each role got its own loop.
+- **Persistence pays through cross-tile overlap:** a dense GEMM gained 3.4% with two accumulators and an independent loop per role.
 - **A non-persistent launch gets load balance, preemption, and stateless code for free:** with equal-cost items, it beat static persistence by 3.6–8.9%.
 
 [clc]: https://lpc0220.github.io/blog/cluster-launch-control/
