@@ -32,7 +32,7 @@ __device__ void tma_load_2d_multicast(uint32_t smem_dst, const void* tensor_map,
                                       uint32_t full_barrier, int x, int y, uint16_t cta_mask) {
   asm volatile(
       "cp.async.bulk.tensor.2d.shared::cluster.global.tile"
-      ".mbarrier::complete_tx::bytes.multicast::cluster [%0], [%1, {%3, %4}], [%2], %5;"
+      ".mbarrier::complete_tx::bytes.multicast::cluster [%0], [%1, { %3, %4 }], [%2], %5;"
       :: "r"(smem_dst), "l"(tensor_map), "r"(full_barrier), "r"(x), "r"(y), "h"(cta_mask)
       : "memory");
 }
